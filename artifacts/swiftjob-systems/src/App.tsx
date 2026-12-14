@@ -35,6 +35,11 @@ const CandidateVerify = lazy(() =>
     default: m.CandidateVerify,
   })),
 );
+const CandidateGoogleCallback = lazy(() =>
+  import("@/pages/CandidateGoogleCallback").then((m) => ({
+    default: m.CandidateGoogleCallback,
+  })),
+);
 const CandidateOverviewPage = lazy(() =>
   import("@/pages/CandidateOverview").then((m) => ({
     default: m.CandidateOverviewPage,
@@ -253,6 +258,10 @@ function App() {
               <Route path="/" component={LandingPage} />
               <Route path="/login" component={CandidateLogin} />
               <Route path="/login/confirm" component={CandidateVerify} />
+              <Route
+                path="/login/google/callback"
+                component={CandidateGoogleCallback}
+              />
               <Route path="/candidate" component={CandidateOverviewPage} />
               <Route
                 path="/candidate/applications"

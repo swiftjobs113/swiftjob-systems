@@ -2198,6 +2198,102 @@ app.get("/api/auth/verify", async (c) => {
 });
 
 // ============================================
+// GOOGLE SIGN-IN (OAuth authorization code + PKCE)
+// ============================================
+const googleAuthLimiter = rateLimit(
+  20,
+  15 * 60 * 1000,
+  "Too many sign-in attempts, please try again later",
+  "google-auth",
+);
+
+const googleAuthSchema = z.object({
+  code: z.string().min(10).max(4096),
+  codeVerifier: z.string().min(43).max(128),
+  redirectUri: z.string().url().max(300),
+});
+
+function isAllowedGoogleRedirect(redirectUri: string): boolean {
+  const { FRONTEND_URL, NODE_ENV } = getEnv();
+  const allowed = new Set<string>();
+  try {
+    allowed.add(new URL("/login/google/callback", FRONTEND_URL).toString());
+  } catch {
+    // Misconfigured FRONTEND_URL: only loopback dev URIs below can match.
+  }
+  if (NODE_ENV !== "production") {
+    allowed.add("http://127.0.0.1:4179/login/google/callback");
+    allowed.add("http://localhost:5173/login/google/callback");
+    allowed.add("http://localhost:4179/login/google/callback");
+  }
+  return allowed.has(redirectUri);
+}
+
+app.post("/api/auth/google", googleAuthLimiter, async (c) => {
+  try {
+    const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET } = getEnv();
+    if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) {
+      return c.json(
+        { error: "Google sign-in is not configured.", code: "google_not_configured" },
+        503,
+      );
+    }
+    const parsed = googleAuthSchema.safeParse(await parseJson(c));
+    if (!parsed.success) {
+      return c.json({ error: "Invalid Google sign-in request." }, 400);
+    }
+    const { code, codeVerifier, redirectUri } = parsed.data;
+    if (!isAllowedGoogleRedirect(redirectUri)) {
+      return c.json({ error: "Invalid redirect URI." }, 400);
+    }
+    const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        code,
+        client_id: GOOGLE_CLIENT_ID,
+        client_secret: GOOGLE_CLIENT_SECRET,
+        redirect_uri: redirectUri,
+        grant_type: "authorization_code",
+        code_verifier: codeVerifier,
+      }),
+    });
+    if (!tokenRes.ok) {
+      return c.json({ error: "Google sign-in failed. Please try again." }, 401);
+    }
+    const tokenData = (await tokenRes.json()) as { access_token?: string };
+    if (!tokenData.access_token) {
+      return c.json({ error: "Google sign-in failed. Please try again." }, 401);
+    }
+    const userRes = await fetch(
+      "https://openidconnect.googleapis.com/v1/userinfo",
+      { headers: { Authorization: `Bearer ${tokenData.access_token}` } },
+    );
+    if (!userRes.ok) {
+      return c.json({ error: "Google sign-in failed. Please try again." }, 401);
+    }
+    const user = (await userRes.json()) as {
+      email?: string;
+      email_verified?: boolean;
+    };
+    if (!user.email || user.email_verified !== true) {
+      return c.json(
+        { error: "Google account email is not verified." },
+        401,
+      );
+    }
+    const email = user.email.trim().toLowerCase();
+    const sessionToken = await authService.generateSessionToken(email);
+    console.log({ email }, "Google sign-in verified, session issued");
+    setCandidateCookie(c, sessionToken);
+    return c.json({ token: sessionToken, email });
+  } catch (err) {
+    console.error({ err }, "Google sign-in failed");
+    return c.json({ error: "Google sign-in failed. Please try again." }, 500);
+  }
+});
+
+// ============================================
 // CANDIDATE PASSWORD ACCOUNTS
 // ============================================
 const candidatePasswordSchema = z.object({

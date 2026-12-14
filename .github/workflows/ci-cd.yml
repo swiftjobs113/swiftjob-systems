@@ -80,6 +80,8 @@ jobs:
 
       - name: Build frontend
         working-directory: ./artifacts/swiftjob-systems
+        env:
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
         run: pnpm run build
 
   deploy-worker:
@@ -227,6 +229,8 @@ jobs:
           EMAIL_FROM_OUTREACH: ${{ secrets.EMAIL_FROM_OUTREACH }}
           EMAIL_POSTAL_ADDRESS: ${{ secrets.EMAIL_POSTAL_ADDRESS }}
           SUPPORT_EMAIL: ${{ secrets.SUPPORT_EMAIL }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
         run: |
           set -euo pipefail
           for var in DATABASE_URL RESEND_API_KEY EMAIL_FROM HR_EMAIL JWT_SECRET ADMIN_EMAIL ADMIN_PASSWORD; do
@@ -256,6 +260,12 @@ jobs:
           if [ -n "${SUPPORT_EMAIL:-}" ]; then
             printf '%s' "$SUPPORT_EMAIL" | pnpm exec wrangler secret put SUPPORT_EMAIL --name swiftjob-workers-api
           fi
+          if [ -n "${GOOGLE_CLIENT_ID:-}" ]; then
+            printf '%s' "$GOOGLE_CLIENT_ID" | pnpm exec wrangler secret put GOOGLE_CLIENT_ID --name swiftjob-workers-api
+          fi
+          if [ -n "${GOOGLE_CLIENT_SECRET:-}" ]; then
+            printf '%s' "$GOOGLE_CLIENT_SECRET" | pnpm exec wrangler secret put GOOGLE_CLIENT_SECRET --name swiftjob-workers-api
+          fi
 
   deploy-pages:
     name: Deploy Frontend to Cloudflare Pages
@@ -283,6 +293,8 @@ jobs:
 
       - name: Build frontend
         working-directory: ./artifacts/swiftjob-systems
+        env:
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
         run: pnpm run build
 
       - name: Deploy to Cloudflare Pages

@@ -14,6 +14,8 @@ export interface Env {
   ADMIN_PASSWORD: string;
   FRONTEND_URL: string;
   TURNSTILE_SECRET_KEY?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
   NODE_ENV?: string;
   MEETING_DOWNLOAD_EVENT_SECRET?: string;
   R2_BUCKET: R2Bucket;
