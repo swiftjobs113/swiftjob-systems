@@ -138,6 +138,71 @@ export const applicationRepository = {
     return result;
   },
 
+  /** Admin list page with SQL status/search/footprint filtering + paging. */
+  async listAdminApplicationsPage(opts: {
+    status?: string;
+    search?: string;
+    footprint?: string;
+    page: number;
+    limit: number;
+  }): Promise<{ rows: Application[]; total: number }> {
+    const db = getDb();
+    const conditions = [];
+    if (opts.status) {
+      conditions.push(eq(applications.status, opts.status as ApplicationStatus));
+    }
+    if (opts.search) {
+      const s = opts.search.trim().toLowerCase();
+      const like = `%${s}%`;
+      const refLike = `%${s.replace(/-/g, "")}%`;
+      conditions.push(
+        sql`(${applications.id}::text = ${s} OR lower(${applications.fullName}) LIKE ${like} OR lower(${applications.email}) LIKE ${like} OR lower(${applications.position}) LIKE ${like} OR replace(lower(${applications.referenceCode}), '-', '') LIKE ${refLike})`,
+      );
+    }
+    if (opts.footprint) {
+      const existsEvent = (event: string) =>
+        sql`EXISTS (SELECT 1 FROM footprints WHERE subject_type = 'candidate' AND subject_id = ${applications.id} AND event = ${event})`;
+      switch (opts.footprint) {
+        case "visited":
+          conditions.push(existsEvent("visit"));
+          break;
+        case "not_visited":
+          conditions.push(sql`NOT ${existsEvent("visit")}`);
+          break;
+        case "clicked":
+        case "proceeded":
+          conditions.push(existsEvent("proceed"));
+          break;
+        case "not_clicked":
+          conditions.push(sql`NOT ${existsEvent("proceed")}`);
+          break;
+        case "not_proceeded":
+        case "hesitant":
+          conditions.push(existsEvent("visit"));
+          conditions.push(sql`NOT ${existsEvent("proceed")}`);
+          break;
+        case "blocked":
+          conditions.push(existsEvent("blocked"));
+          break;
+        default:
+          break;
+      }
+    }
+    const whereClause = conditions.length ? and(...conditions) : undefined;
+    const [countRow] = await db
+      .select({ n: drizzleCount() })
+      .from(applications)
+      .where(whereClause);
+    const rows = await db
+      .select()
+      .from(applications)
+      .where(whereClause)
+      .orderBy(desc(applications.createdAt))
+      .limit(opts.limit)
+      .offset((opts.page - 1) * opts.limit);
+    return { rows, total: countRow?.n ?? 0 };
+  },
+
   async findBySubmissionKey(submissionKey: string): Promise<Application | undefined> {
     const db = getDb();
     const [result] = await db

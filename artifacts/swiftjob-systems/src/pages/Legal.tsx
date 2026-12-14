@@ -164,17 +164,22 @@ export function PrivacyPolicy() {
         Pixel.
       </p>
 
+      <H2>Advertising partner</H2>
+      <p className="legal-p">
+        Our landing page may display a clearly labelled advertisement slot
+        provided by Perch Ads. The ad script loads only on swiftjob.online,
+        only when the slot approaches your viewport, and never on sign-in,
+        candidate portal, assessment, or application pages. Perch may set
+        cookies and receive device and IP information when its script loads,
+        under its own policies. You can block third-party cookies in your
+        browser settings to opt out.
+      </p>
+
       <H2>Locale preference</H2>
       <p className="legal-p">
-        When you choose a region or language variant (for example English
-        (UK), English (Canada), or English (Ireland)), we remember that
-        choice in <code>localStorage</code> and in a first-party cookie named{" "}
-        <code>sj-locale</code> on this site. The cookie is kept for up to one
-        year (<code>Path=/</code>, <code>SameSite=Lax</code>) and is used only
-        to apply your locale and its display currency and date and number
-        formats on later visits. It is not an advertising cookie. If you
-        clear your browser storage and cookies, we will detect your locale
-        again from your browser settings or use our default.
+        SwiftJob is English-only. We do not ask you to choose a language or
+        region, and no locale cookie is needed to use the site. If you clear
+        your browser storage and cookies, nothing about your access changes.
       </p>
 
       <H2>What we never do</H2>

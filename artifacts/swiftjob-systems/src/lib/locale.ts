@@ -350,20 +350,8 @@ export function isLanguageCode(value: unknown): value is string {
 
 /** Base language of the stored preference (e.g. "es" from "es-ES"/"es"). */
 export function getStoredLanguage(): string {
-  if (typeof window !== "undefined") {
-    try {
-      const stored = window.localStorage.getItem(LOCALE_STORAGE_KEY);
-      const base = stored?.trim().toLowerCase().split(/[-_]/)[0];
-      if (base && (LANGUAGE_CODES as readonly string[]).includes(base)) {
-        return base;
-      }
-      if (stored && isLocaleId(stored.trim())) {
-        return "en";
-      }
-    } catch {
-      // fall through
-    }
-  }
+  // SwiftJob is English-only: the language switcher was removed, so any
+  // stored preference is intentionally ignored.
   return "en";
 }
 

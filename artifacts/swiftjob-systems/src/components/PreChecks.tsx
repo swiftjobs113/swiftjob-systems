@@ -51,6 +51,23 @@ async function measurePing(): Promise<number> {
   return Math.round(samples.sort((a, b) => a - b)[1]);
 }
 
+function typingPassageForJob(jobTitle: string): string {
+  const title = jobTitle.toLowerCase();
+  if (/caption|subtitle|transcrib/.test(title)) {
+    return "Captioning means writing exactly what is spoken, with clear timing and short lines. Read each segment carefully, keep names and numbers accurate, and finish every file ready for a viewer to follow without effort.";
+  }
+  if (/data|annotat|label/.test(title)) {
+    return "Data entry is careful, steady work. Check every name, date, and amount twice before you save it. Small mistakes compound quickly, so accuracy matters more than speed on every single record you touch.";
+  }
+  if (/telemark|sales|call/.test(title)) {
+    return "Hello, thanks for taking my call today. I am calling from SwiftJob about a remote opportunity that matches your experience. Would you like me to explain the role and the next steps for applying?";
+  }
+  if (/support|chat|email|customer/.test(title)) {
+    return "Thanks for contacting support. I am looking into your request now and will update you shortly. To help me assist you faster, could you please share your order number and a brief description of the issue?";
+  }
+  return TYPING_PASSAGE;
+}
+
 export function PreChecks({
   applicationId,
   email,
@@ -148,6 +165,10 @@ export function PreChecks({
       return "macos";
     return "other";
   }, [ua]);
+  const typingPassage = useMemo(
+    () => typingPassageForJob(jobTitle),
+    [jobTitle],
+  );
 
   const browserSpecs = useMemo(
     () => ({
@@ -379,8 +400,8 @@ export function PreChecks({
 
   const computeAccuracy = (text: string) => {
     let correct = 0;
-    const min = Math.min(text.length, TYPING_PASSAGE.length);
-    for (let i = 0; i < min; i++) if (text[i] === TYPING_PASSAGE[i]) correct++;
+    const min = Math.min(text.length, typingPassage.length);
+    for (let i = 0; i < min; i++) if (text[i] === typingPassage[i]) correct++;
     return correct;
   };
 
@@ -404,7 +425,7 @@ export function PreChecks({
   const onType = (value: string) => {
     if (typingDone) return;
     if (!typedStartedAt) setTypedStartedAt(Date.now());
-    setTyped(value.slice(0, TYPING_PASSAGE.length + 80));
+    setTyped(value.slice(0, typingPassage.length + 80));
   };
 
   useEffect(() => {
@@ -811,7 +832,7 @@ export function PreChecks({
                   marginBottom: 12,
                 }}
               >
-                {TYPING_PASSAGE.split("").map((ch, i) => {
+                {typingPassage.split("").map((ch, i) => {
                   const state =
                     i < typed.length
                       ? typed[i] === ch

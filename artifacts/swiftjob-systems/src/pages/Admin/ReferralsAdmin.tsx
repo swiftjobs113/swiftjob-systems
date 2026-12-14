@@ -764,6 +764,7 @@ export function ReferralsAdmin({ token }: { token: string }) {
   // the first selected referral, so admins edit what the referral actually sees.
   const [editorSeed, setEditorSeed] = useState<ContentMap | null>(null);
   const [editorSeedError, setEditorSeedError] = useState("");
+  const seedRequestRef = useRef(0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [sending, setSending] = useState(false);
   const [batchCount, setBatchCount] = useState<string>("");
@@ -948,6 +949,7 @@ export function ReferralsAdmin({ token }: { token: string }) {
       setContentOpen({ type: "selected", ids });
       setEditorSeed(null);
       setEditorSeedError("");
+      const requestId = ++seedRequestRef.current;
       // Seed the per-referral editor with the first referral's merged content so
       // the admin edits what that referral actually sees (its own overrides
       // layered over the global defaults), rather than the global defaults alone.
@@ -962,6 +964,7 @@ export function ReferralsAdmin({ token }: { token: string }) {
           handleAdminUnauthorized();
           return;
         }
+        if (seedRequestRef.current !== requestId) return;
         if (res.ok) {
           const data = await res.json();
           if (data?.content && typeof data.content === "object") {
@@ -977,9 +980,11 @@ export function ReferralsAdmin({ token }: { token: string }) {
           );
         }
       } catch {
-        setEditorSeedError(
-          "Could not load this referral's current content. The editor stays locked until it loads.",
-        );
+        if (seedRequestRef.current === requestId) {
+          setEditorSeedError(
+            "Could not load this referral's current content. The editor stays locked until it loads.",
+          );
+        }
       }
     },
     [token],

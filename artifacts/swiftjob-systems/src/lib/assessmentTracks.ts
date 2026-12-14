@@ -109,6 +109,30 @@ export const TRACKS: Record<Exclude<AssessmentTrack, "none">, TrackConfig> = {
         options: ["Excel (offline)", "Google Docs", "Slack", "Photoshop"],
         correctIndex: 1,
       },
+      {
+        id: "office-5",
+        prompt:
+          "You must send the same update to 30 clients without exposing their email addresses to each other. What is the safest approach?",
+        options: [
+          "BCC every client so addresses stay private",
+          "CC everyone so clients can reply-all",
+          "Email only yourself and hope clients see it",
+          "Post the client list publicly",
+        ],
+        correctIndex: 0,
+      },
+      {
+        id: "office-6",
+        prompt:
+          "A spreadsheet total changed because a formula points to a cell you just edited. What should you do before sharing the file?",
+        options: [
+          "Delete the formulas so nobody can change anything",
+          "Check the formulas and share a fresh copy with the correct values",
+          "Hide the edited cell so nobody notices",
+          "Send only screenshots of the numbers",
+        ],
+        correctIndex: 1,
+      },
     ],
     scenario: {
       prompt:
@@ -166,6 +190,30 @@ export const TRACKS: Record<Exclude<AssessmentTrack, "none">, TrackConfig> = {
         ],
         correctIndex: 2,
       },
+      {
+        id: "tech-5",
+        prompt:
+          "You need to test a small change safely before users rely on it. What is the best first step?",
+        options: [
+          "Deploy straight to production on a Friday afternoon",
+          "Test it in a staging environment with sample data",
+          "Ask a customer to try it live and report problems",
+          "Skip testing because the change looks obviously correct",
+        ],
+        correctIndex: 1,
+      },
+      {
+        id: "tech-6",
+        prompt:
+          "Which backup practice best protects against accidental deletion?",
+        options: [
+          "One copy on the same laptop",
+          "Three copies, on two different media, with one kept offsite",
+          "Relying on the recycle bin or trash",
+          "Emailing the file to yourself once",
+        ],
+        correctIndex: 1,
+      },
     ],
     scenario: {
       prompt:
@@ -216,6 +264,30 @@ export const TRACKS: Record<Exclude<AssessmentTrack, "none">, TrackConfig> = {
           "The largest cost that changes little month to month",
           "The cost you personally use the most",
           "The first cost listed alphabetically",
+        ],
+        correctIndex: 1,
+      },
+      {
+        id: "ana-5",
+        prompt:
+          "Revenue rose 10% this quarter but profit fell. What should you check first?",
+        options: [
+          "Whether costs grew faster than revenue",
+          "Whether customers are too happy",
+          "Whether the report can simply be ignored",
+          "Whether the logo needs a refresh",
+        ],
+        correctIndex: 0,
+      },
+      {
+        id: "ana-6",
+        prompt:
+          "Which chart best shows how sales changed over 12 months?",
+        options: [
+          "A pie chart of the yearly total",
+          "A line chart with one point per month",
+          "A bar chart of unrelated product names",
+          "A word cloud of customer comments",
         ],
         correctIndex: 1,
       },
@@ -278,6 +350,30 @@ export const TRACKS: Record<Exclude<AssessmentTrack, "none">, TrackConfig> = {
           "The brand guidelines — tone, logo usage and approved colors",
           "How many likes the last post got",
           "Whether the post is longer than the last one",
+        ],
+        correctIndex: 1,
+      },
+      {
+        id: "cre-5",
+        prompt:
+          "A post gets many likes but almost no clicks to the product page. What is the most likely problem?",
+        options: [
+          "The call to action is unclear or missing",
+          "It was published on a weekday",
+          "It needs more hashtags",
+          "The font is too readable",
+        ],
+        correctIndex: 0,
+      },
+      {
+        id: "cre-6",
+        prompt:
+          "You have 10 seconds to grab attention at the start of a short video ad. What should appear first?",
+        options: [
+          "Your company history in small text",
+          "The main benefit, shown visually right away",
+          "A full team photo with no text",
+          "A blank screen with background music",
         ],
         correctIndex: 1,
       },

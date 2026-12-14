@@ -3053,51 +3053,21 @@ app.get("/api/admin/applications", adminAuth, async (c) => {
     const search = c.req.query("search");
     const footprint = c.req.query("footprint");
 
-    let applications = await applicationService.list();
-
+    const { rows, total } =
+      await applicationRepository.listAdminApplicationsPage({
+        status: status || undefined,
+        search: search || undefined,
+        footprint: footprint || undefined,
+        page,
+        limit,
+      });
     const summaries = await footprintRepository.summaryForApplications(
-      applications.map((a) => a.id),
+      rows.map((a) => a.id),
     );
-    const enriched: (Application & { footprint: FootprintSummary | null })[] =
-      applications.map((a) => ({
-        ...a,
-        footprint: summaries.get(a.id) ?? null,
-      }));
-
-    if (footprint) {
-      applications = enriched.filter((a) =>
-        matchesFootprintFilter(a.footprint, footprint),
-      );
-    } else {
-      applications = enriched;
-    }
-
-    if (status) {
-      applications = applications.filter((a) => a.status === status);
-    }
-
-    if (search) {
-      const s = search.trim().toLowerCase();
-      applications = applications.filter(
-        (a) =>
-          // HR deep links carry the application UUID (?search=<id>): match
-          // it exactly so emailed "Review application" buttons land on the row.
-          a.id.toLowerCase() === s ||
-          a.fullName.toLowerCase().includes(s) ||
-          a.email.toLowerCase().includes(s) ||
-          a.position.toLowerCase().includes(s) ||
-          // The confirmation email promises the reference code can be used to
-          // find an application - make that true in admin search.
-          a.referenceCode
-            .toLowerCase()
-            .replace(/-/g, "")
-            .includes(s.replace(/-/g, "")),
-      );
-    }
-
-    const total = applications.length;
-    const start = (page - 1) * limit;
-    const paginated = applications.slice(start, start + limit);
+    const paginated = rows.map((a) => ({
+      ...a,
+      footprint: summaries.get(a.id) ?? null,
+    }));
     const assessmentSummaries =
       await assessmentRepository.listSummariesForApplications(
         paginated.map((a) => a.id),
@@ -4173,40 +4143,7 @@ function sanitizeMeta(value: unknown): Record<string, unknown> | null {
   return Object.keys(out).length ? out : null;
 }
 
-function matchesFootprintFilter(
-  footprint: {
-    visits: number;
-    clicks: number;
-    blocked: number;
-    hesitant: boolean;
-  } | null,
-  filter: string,
-): boolean {
-  if (!footprint) {
-    return filter === "not_visited" || filter === "not_clicked";
-  }
-  switch (filter) {
-    case "visited":
-      return footprint.visits > 0;
-    case "not_visited":
-      return footprint.visits === 0;
-    case "clicked":
-    case "proceeded":
-      return footprint.clicks > 0;
-    case "not_clicked":
-      return footprint.clicks === 0;
-    // The admin label is "Visited but not proceeded" - never-engaged
-    // candidates must not pollute this segment.
-    case "not_proceeded":
-      return footprint.visits > 0 && footprint.clicks === 0;
-    case "hesitant":
-      return footprint.hesitant;
-    case "blocked":
-      return footprint.blocked > 0;
-    default:
-      return true;
-  }
-}
+// Footprint filtering now happens in SQL (listAdminApplicationsPage).
 
 app.post("/api/referrals/:code/click", referralClickLimiter, async (c) => {
   try {

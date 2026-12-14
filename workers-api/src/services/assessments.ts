@@ -1,5 +1,6 @@
 import { neon } from "@neondatabase/serverless";
 import { getEnv } from "../config";
+import { ASSESSMENT_ANSWER_KEY } from "./assessmentAnswerKey";
 
 export type AssessmentTrack =
   "office" | "technical" | "analytical" | "creative" | "none";
@@ -52,7 +53,9 @@ export function typingCheckRequiredForRole(input: {
 }
 
 export function assessmentQuestionCount(track: AssessmentTrack): number {
-  return track === "none" ? 0 : 4;
+  return track === "none"
+    ? 0
+    : Object.keys(ASSESSMENT_ANSWER_KEY[track] ?? {}).length;
 }
 
 export function trackForDepartment(department: string): AssessmentTrack {

@@ -201,6 +201,73 @@ function PageViewTracker() {
 function App() {
   // Bridge window events (e.g. sj-job-saved) into first-party analytics.
   useEffect(() => initAnalyticsBridge(), []);
+
+  // Central modal accessibility: every hand-rolled `.modal-overlay` dialog
+  // gets dialog semantics, initial focus, Escape-to-close (via its own
+  // overlay click handler), a Tab focus trap, and focus restoration to the
+  // element that opened it — without touching each modal's internals.
+  useEffect(() => {
+    let overlay: HTMLElement | null = null;
+    let previouslyFocused: HTMLElement | null = null;
+    const focusableItems = (root: HTMLElement): HTMLElement[] =>
+      Array.from(
+        root.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => el.getClientRects().length > 0);
+    const onKeyDown = (event: KeyboardEvent) => {
+      const current = document.querySelector<HTMLElement>(".modal-overlay");
+      if (!current) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        current.click();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const items = focusableItems(current);
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    const observer = new MutationObserver(() => {
+      const current = document.querySelector<HTMLElement>(".modal-overlay");
+      if (current && current !== overlay) {
+        previouslyFocused =
+          document.activeElement instanceof HTMLElement
+            ? document.activeElement
+            : null;
+        overlay = current;
+        if (!overlay.hasAttribute("role")) {
+          overlay.setAttribute("role", "dialog");
+        }
+        if (!overlay.hasAttribute("aria-modal")) {
+          overlay.setAttribute("aria-modal", "true");
+        }
+        if (!overlay.hasAttribute("tabindex")) {
+          overlay.setAttribute("tabindex", "-1");
+        }
+        const items = focusableItems(overlay);
+        (items[0] ?? overlay).focus({ preventScroll: true });
+      } else if (!current && overlay) {
+        overlay = null;
+        previouslyFocused?.focus?.({ preventScroll: true });
+        previouslyFocused = null;
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, []);
   // Keep <html lang/dir> in sync on every route (some pages bypass
   // SiteLayout entirely: landing, candidate portal, admin).
   useEffect(() => {

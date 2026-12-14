@@ -605,6 +605,27 @@ export function ReferralPage() {
         </div>
       </div>
 
+      <div className="sj-sticky-mobile-cta" style={{ zIndex: 40 }}>
+        <button
+          type="button"
+          onClick={handleContinue}
+          disabled={tracking}
+          className="button button-blue"
+          style={{ flex: 1, justifyContent: "center" }}
+        >
+          {tracking ? (
+            <Loader2 size={15} className="spin" />
+          ) : (
+            <ArrowUpRight size={15} />
+          )}
+          {tracking
+            ? "Opening…"
+            : applyFallback
+              ? "Apply for this role"
+              : content.ctaLabel || "Continue to your next step"}
+        </button>
+      </div>
+
       {/* Next-step flow — a transparent wait, then the room link */}
       {hasNextStepFlow && nextStep && (
         <NextStepFlow

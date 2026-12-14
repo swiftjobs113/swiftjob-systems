@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation, Link } from "wouter";
 import { ArrowUp, ArrowUpRight, ChevronRight, Menu, UserRound, X } from "lucide-react";
 import { SiteFooter } from "@/components/site/SiteFooter";
-import { LocaleSwitcher } from "@/components/site/LocaleSwitcher";
 import { translate, type TranslationKey } from "@/lib/i18n";
 import { getStoredLanguage, LOCALE_CHANGE_EVENT } from "@/lib/locale";
 
@@ -202,7 +201,6 @@ export function SiteLayout({ children, title, description, noindex }: SiteLayout
           </div>
 
           <div className="nav-actions">
-            <LocaleSwitcher />
             <a
               className="nav-login"
               href={candidateSignedIn ? "/candidate" : "/login"}
@@ -237,7 +235,6 @@ export function SiteLayout({ children, title, description, noindex }: SiteLayout
 
         {mobileOpen && (
           <nav id="site-mobile-nav" className="mobile-nav container" aria-label="Mobile navigation">
-            <LocaleSwitcher />
             {NAV_ITEMS.map(([label, href]) => (
               <a
                 key={href}

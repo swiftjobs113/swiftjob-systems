@@ -25,10 +25,10 @@ import {
   type PublicStats,
 } from "@/lib/campaignApi";
 import { ClientMarquee } from "@/components/site/ClientMarquee";
-// Ads intentionally not rendered on the landing funnel (see ADS_POLICY.md).
-// PerchAdSlot component kept for future guide pages.
+import { PerchAdSlot } from "@/components/site/PerchAdSlot";
+// PerchAdSlot renders only on the production hostname, below the enquiry
+// form (see AUDIT/2026-12-12/ADS_POLICY.md).
 import { SiteFooter } from "@/components/site/SiteFooter";
-import { LocaleSwitcher } from "@/components/site/LocaleSwitcher";
 import { trackClientEvent } from "@/lib/tracking";
 
 // Local copies of CategoryLanding's MIN_ROLES_PER_CATEGORY (3) and
@@ -380,7 +380,6 @@ export function LandingPage() {
             <Link href="/for-employers">{tx("nav.employers")}</Link>
           </nav>
           <div className="landing-v2-actions">
-            <LocaleSwitcher />
             {candidateSignedIn ? (
               <Link href="/candidate" className="landing-v2-login">
                 {tx("nav.myaccount")}{" "}
@@ -410,7 +409,6 @@ export function LandingPage() {
         </div>
         {mobileOpen && (
           <nav id="landing-mobile-nav" className="landing-v2-mobile" aria-label="Mobile navigation">
-            <LocaleSwitcher />
             <Link href="/careers" onClick={() => setMobileOpen(false)}>
               {tx("nav.jobs")}
             </Link>
@@ -904,6 +902,7 @@ export function LandingPage() {
           </form>
         </section>
       </main>
+      <PerchAdSlot />
       <SiteFooter candidateSignedIn={candidateSignedIn} />
       {activityItems.length > 0 && !toastDismissed && (
         <div

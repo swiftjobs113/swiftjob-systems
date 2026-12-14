@@ -11,24 +11,32 @@ export const ASSESSMENT_ANSWER_KEY: Record<string, Record<string, number>> = {
     "office-2": 2,
     "office-3": 2,
     "office-4": 1,
+    "office-5": 0,
+    "office-6": 1,
   },
   technical: {
     "tech-1": 1,
     "tech-2": 2,
     "tech-3": 3,
     "tech-4": 2,
+    "tech-5": 1,
+    "tech-6": 1,
   },
   analytical: {
     "ana-1": 1,
     "ana-2": 1,
     "ana-3": 1,
     "ana-4": 1,
+    "ana-5": 0,
+    "ana-6": 1,
   },
   creative: {
     "cre-1": 2,
     "cre-2": 0,
     "cre-3": 3,
     "cre-4": 1,
+    "cre-5": 0,
+    "cre-6": 1,
   },
 };
 
