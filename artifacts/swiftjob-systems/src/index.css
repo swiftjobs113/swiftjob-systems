@@ -9571,6 +9571,78 @@ h2 {
 }
 
 /* ============================================
+   SIGNUP TICKER — hero strip under search
+   ============================================ */
+.signup-ticker {
+  overflow: hidden;
+  width: 100%;
+  margin: 2px auto 18px;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 8%,
+    #000 92%,
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 8%,
+    #000 92%,
+    transparent
+  );
+}
+.signup-ticker-track {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding-right: 10px;
+  white-space: nowrap;
+  animation: signup-ticker-scroll 480s linear infinite;
+  will-change: transform;
+}
+.signup-ticker:hover .signup-ticker-track {
+  animation-play-state: paused;
+}
+@keyframes signup-ticker-scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+.signup-ticker-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border: 1px solid var(--lv-line, rgba(25, 26, 24, 0.16));
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.78);
+  font-size: 12.5px;
+  color: #33413a;
+}
+.signup-ticker-item strong {
+  color: #10251d;
+}
+.signup-ticker-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #2e9e5b;
+  flex: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .signup-ticker {
+    overflow-x: auto;
+  }
+  .signup-ticker-track {
+    animation: none;
+  }
+}
+
+/* ============================================
    LEGAL PAGES
    ============================================ */
 .legal-shell {
@@ -10536,9 +10608,7 @@ input::placeholder{color:#5f6e82;opacity:1}
 .activity-feed li{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--lv-line);border-radius:14px;padding:14px 18px;font-size:14px}
 .activity-feed-dot{width:9px;height:9px;border-radius:999px;background:#16a34a;flex:none;box-shadow:0 0 0 4px rgba(22,163,74,.15)}
 .activity-feed-time{margin-left:auto;color:#52667a;font-size:13px;white-space:nowrap}
-.activity-toast{position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:55;display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--lv-line);border-radius:14px;box-shadow:0 16px 40px rgba(11,31,51,.16);padding:12px 14px;max-width:min(92vw,380px);font-size:13px}
-.activity-toast-close{flex:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:999px;border:1px solid transparent;background:transparent;color:#52667a;cursor:pointer}
-@media (max-width:760px){.activity-toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}}
+
 @media (hover:none){.job-card-cta,.job-card-arrow{opacity:1}}
 .job-card:focus-within .job-card-cta,.job-card:focus-within .job-card-arrow{opacity:1}
 .job-tag-remote{color:#0a6b57}

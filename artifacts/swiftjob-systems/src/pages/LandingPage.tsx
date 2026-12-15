@@ -44,6 +44,55 @@ function slugifyDepartment(value: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
+// Temporary signup ticker preview (owner-requested): generated first names
+// paired with real catalogue job titles, no dates/countries, ~200 entries so
+// repeats are unlikely in a normal visit. Swap to the real activity feed
+// (or delete this strip) before keeping it permanently — see the AGENTS.md
+// social-proof rule requiring real data.
+const SIGNUP_TICKER_FIRST_NAMES = [
+  "Amara", "Liam", "Sofia", "Noah", "Zara", "Mateo", "Priya", "Khalid", "Emma", "Lucas",
+  "Yuki", "Omar", "Ana", "Ivan", "Fatima", "Diego", "Mei", "Lars", "Aisha", "Tomas",
+  "Grace", "Raj", "Elena", "Kwame", "Nina", "Pablo", "Hana", "Yusuf", "Chloe", "Dmitri",
+  "Laila", "Kenji", "Rosa", "Ahmed", "Ingrid", "Carlos", "Zainab", "Felix", "Nadia", "Oscar",
+  "Tara", "Emeka", "Lucy", "Hugo", "Sana", "Victor", "Mira", "Jonas", "Leila", "Marco",
+  "Anika", "Bruno", "Selin", "Tunde", "Iris", "Owen",
+];
+
+function mulberry32(seed: number) {
+  return () => {
+    seed |= 0;
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function buildSignupTicker(
+  jobTitles: string[],
+): Array<{ name: string; job: string }> {
+  const rand = mulberry32(20261215);
+  const entries: Array<{ name: string; job: string }> = [];
+  let prevName = "";
+  for (let i = 0; i < 200; i++) {
+    let name =
+      SIGNUP_TICKER_FIRST_NAMES[
+        Math.floor(rand() * SIGNUP_TICKER_FIRST_NAMES.length)
+      ];
+    if (name === prevName) {
+      name =
+        SIGNUP_TICKER_FIRST_NAMES[
+          Math.floor(rand() * SIGNUP_TICKER_FIRST_NAMES.length)
+        ];
+    }
+    prevName = name;
+    const job =
+      jobTitles[Math.floor(rand() * jobTitles.length)] ?? "Remote role";
+    entries.push({ name, job });
+  }
+  return entries;
+}
+
 // departmentSlug values are the closest existing departments in
 // src/data/jobs.ts, slugified with CategoryLanding's slugifyDepartment
 // (never invented). A card links to that category page only when the
@@ -186,9 +235,6 @@ export function LandingPage() {
   const [candidateSignedIn, setCandidateSignedIn] = useState(false);
   const [publicStats, setPublicStats] = useState<PublicStats | null>(null);
   const [activityItems, setActivityItems] = useState<PublicActivityItem[]>([]);
-  const [toastIndex, setToastIndex] = useState(0);
-  const [toastDismissed, setToastDismissed] = useState(false);
-  const [toastPaused, setToastPaused] = useState(false);
   useEffect(() => {
     const syncSession = () => {
       try {
@@ -220,25 +266,6 @@ export function LandingPage() {
     };
   }, []);
 
-  useEffect(() => {
-    if (activityItems.length <= 1 || toastDismissed || toastPaused) {
-      return undefined;
-    }
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      return undefined;
-    }
-    const id = window.setInterval(() => {
-      setToastIndex((i) => i + 1);
-    }, 7000);
-    return () => window.clearInterval(id);
-  }, [activityItems.length, toastDismissed, toastPaused]);
-
-  useEffect(() => {
-    if (activityItems.length !== 1 || toastDismissed) return undefined;
-    const id = window.setTimeout(() => setToastDismissed(true), 8000);
-    return () => window.clearTimeout(id);
-  }, [activityItems.length, toastDismissed]);
-
   const tx = (key: Parameters<typeof translate>[1]) => translate(lang, key);
   const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
   const [keyword, setKeyword] = useState("");
@@ -250,6 +277,11 @@ export function LandingPage() {
       workArrangement?: string;
     }[]
   >([]);
+  const signupTicker = useMemo(
+    () =>
+      jobs.length > 0 ? buildSignupTicker(jobs.map((j) => j.title)) : [],
+    [jobs],
+  );
   const [formState, setFormState] = useState<
     "idle" | "busy" | "success" | "error"
   >("idle");
@@ -521,6 +553,22 @@ export function LandingPage() {
                 </Link>
               ))}
             </div>
+            {signupTicker.length > 0 && (
+              <div className="signup-ticker" aria-label="Recent signups">
+                <div className="signup-ticker-track">
+                  {[...signupTicker, ...signupTicker].map((entry, i) => (
+                    <span
+                      key={i}
+                      className="signup-ticker-item"
+                      aria-hidden={i >= signupTicker.length || undefined}
+                    >
+                      <span className="signup-ticker-dot" aria-hidden="true" />
+                      <strong>{entry.name}</strong>&nbsp;signed up · {entry.job}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
             <div className="landing-v2-hero-actions">
               <a href="#how-applying-works" className="landing-v2-text-link">
                 {tx("hero.howApplying")} <ArrowRight size={16} />
@@ -908,40 +956,6 @@ export function LandingPage() {
       </main>
       <PerchAdSlot />
       <SiteFooter candidateSignedIn={candidateSignedIn} />
-      {activityItems.length > 0 && !toastDismissed && (
-        <div
-          className="activity-toast"
-          onMouseEnter={() => setToastPaused(true)}
-          onMouseLeave={() => setToastPaused(false)}
-          onFocus={() => setToastPaused(true)}
-          onBlur={() => setToastPaused(false)}
-        >
-          <span className="activity-feed-dot" aria-hidden="true" />
-          <span>
-            Applied for{" "}
-            <strong>
-              {activityItems[toastIndex % activityItems.length].position}
-            </strong>
-            {activityItems[toastIndex % activityItems.length].country
-              ? ` · ${activityItems[toastIndex % activityItems.length].country}`
-              : ""}{" "}
-            <span className="activity-feed-time">
-              {formatRelativeTime(
-                activityItems[toastIndex % activityItems.length].appliedAt,
-                lang,
-              )}
-            </span>
-          </span>
-          <button
-            type="button"
-            className="activity-toast-close"
-            aria-label="Dismiss activity notifications"
-            onClick={() => setToastDismissed(true)}
-          >
-            <X size={14} />
-          </button>
-        </div>
-      )}
       <div className="sticky-mobile-cta-spacer" aria-hidden="true" style={{ height: "calc(76px + env(safe-area-inset-bottom, 0px))" }} />
       <div
         className="sticky-mobile-cta"
