@@ -392,7 +392,11 @@ check(
     assert.match(preChecksSource, /secure installation window is active/);
     assert.match(
       preChecksSource,
-      /Open the EXE to review a Continue\/Cancel notice listing the system details collected/,
+      /review a Continue\/Cancel notice first/,
+    );
+    assert.match(
+      preChecksSource,
+      /SmartScreen may warn about an unknown publisher/,
     );
     assert.match(
       preChecksSource,
@@ -401,7 +405,7 @@ check(
     assert.match(preChecksSource, /Download checker ZIP/);
     assert.match(
       preChecksSource,
-      /The report is sent to your application only after installation succeeds/,
+      /sent to SwiftJob and attached to this application only after the installer finishes successfully/,
     );
     assert.doesNotMatch(preChecksSource, /Verify report|45_000|Complete check/);
   },
