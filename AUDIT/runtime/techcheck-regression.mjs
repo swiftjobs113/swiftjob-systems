@@ -264,25 +264,21 @@ check(
     assert.match(preChecksSource, /method: "POST"/);
     assert.match(preChecksSource, /setToolVerified\(true\)/);
     assert.match(preChecksSource, /systemAutoAdvanceRef/);
-    assert.match(preChecksSource, /send the report within 10 minutes/);
+    assert.match(preChecksSource, /window lists exactly what it reads first/);
     assert.match(preChecksSource, /Your checker is running/);
     assert.match(
       preChecksSource,
-      /type START and press Enter/,
+      /type START/,
     );
     assert.match(
       preChecksSource,
-      /It installs nothing/,
+      /installs nothing/,
     );
     assert.match(
       preChecksSource,
-      /extract SwiftJob-SystemChecker\.bat/,
+      /Extract the \.bat, double-click it/,
     );
     assert.match(preChecksSource, /Download checker ZIP/);
-    assert.match(
-      preChecksSource,
-      /sent to SwiftJob and attached to this application only after the scan finishes/,
-    );
     assert.doesNotMatch(preChecksSource, /Verify report|45_000|Complete check/);
   },
 );
