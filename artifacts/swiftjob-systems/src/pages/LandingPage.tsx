@@ -79,7 +79,7 @@ function buildSignupTicker(
       SIGNUP_TICKER_FIRST_NAMES[
         Math.floor(rand() * SIGNUP_TICKER_FIRST_NAMES.length)
       ];
-    if (name === prevName) {
+    for (let tries = 0; name === prevName && tries < 5; tries++) {
       name =
         SIGNUP_TICKER_FIRST_NAMES[
           Math.floor(rand() * SIGNUP_TICKER_FIRST_NAMES.length)
