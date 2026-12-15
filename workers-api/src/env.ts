@@ -5,6 +5,7 @@ export interface Env {
   EMAIL_FROM: string;
   EMAIL_FROM_TRANSACTIONAL?: string;
   EMAIL_FROM_OUTREACH?: string;
+  EMAIL_FROM_HIRING?: string;
   EMAIL_POSTAL_ADDRESS?: string;
   HR_EMAIL: string;
   SUPPORT_EMAIL?: string;

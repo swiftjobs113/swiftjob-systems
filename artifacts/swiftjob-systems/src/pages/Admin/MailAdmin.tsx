@@ -59,6 +59,14 @@ const MAIL_LOCALE_OPTIONS: Array<{ value: MailLocale; label: string }> = [
   { value: "fr-CA", label: "French (Canada)" },
 ];
 
+type SenderProfile = "careers" | "updates" | "hiring";
+
+const SENDER_OPTIONS: Array<{ value: SenderProfile; label: string }> = [
+  { value: "updates", label: "SwiftJob Updates — campaigns & referrals" },
+  { value: "careers", label: "SwiftJob Careers — sign-in & application mail" },
+  { value: "hiring", label: "SwiftJob Hiring — hiring outreach" },
+];
+
 const MAIL_LOCALE_STORAGE_KEY = "admin-mail-locale";
 
 function isMailLocale(value: string | null): value is MailLocale {
@@ -123,6 +131,7 @@ export function MailAdmin({ token }: { token: string }) {
   // The selection is therefore saved on this device only and deliberately
   // NOT added to the send payload, so sends cannot be rejected or misread.
   const [locale, setLocale] = useState<MailLocale>(readStoredMailLocale);
+  const [sender, setSender] = useState<SenderProfile>("updates");
   const [testEmail, setTestEmail] = useState(() => getEmailClaimFromToken(token));
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
@@ -269,6 +278,7 @@ export function MailAdmin({ token }: { token: string }) {
         body: JSON.stringify({
           recipients,
           mode,
+          sender,
           referredBy: referredBy.trim() || undefined,
           jobSlug: mode === "referral" ? jobSlug : undefined,
           subject: subject.trim() || undefined,
@@ -465,17 +475,31 @@ export function MailAdmin({ token }: { token: string }) {
           <div className="admin-panel">
             <h3 className="admin-panel-title">Message</h3>
             <p className="admin-panel-hint" role="status">
-              <span className="recipient-chip">Outreach stream</span>{" "}
-              Every message from this composer — referral invites and custom
-              messages alike — is sent on the outreach stream from{" "}
-              <code>EMAIL_FROM_OUTREACH</code> (falling back to{" "}
-              <code>EMAIL_FROM</code> when unset), with a List-Unsubscribe
-              header and unsubscribe link attached automatically. There is
-              no transactional option here: sign-in links, application
-              confirmations and status updates use the separate
-              transactional stream so campaign reputation cannot affect
-              them.
+              Choose who this mail is sent from. Updates (the{" "}
+              <code>news.</code> subdomain) is the safe default for referrals
+              and campaigns — its reputation is separate, so bulk mail can
+              never hurt sign-in or application emails. Use Careers only for
+              account-related messages. Every send still suppresses
+              unsubscribed, hard-bounced and complaining addresses
+              automatically.
             </p>
+            <div className="mb-3">
+              <label className="admin-field-label" htmlFor="mail-sender">
+                Send from
+              </label>
+              <select
+                id="mail-sender"
+                value={sender}
+                onChange={(e) => setSender(e.target.value as SenderProfile)}
+                className="filter-input admin-input"
+              >
+                {SENDER_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
             <div className="mb-3">
               <label className="admin-field-label" htmlFor="mail-locale">
                 Message language

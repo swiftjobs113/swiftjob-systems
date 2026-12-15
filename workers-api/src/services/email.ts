@@ -268,6 +268,37 @@ export function getOutreachFromAddress(): string {
   return resolveFromAddress(specific, "EMAIL_FROM_OUTREACH");
 }
 
+/**
+ * Admin-selectable sender identities for the mail composer. Each profile
+ * resolves to a configured, domain-verified From address server-side; the
+ * client only ever sends the profile key, never a raw address.
+ * - careers: transactional apex identity (sign-in/application mail stream)
+ * - updates: outreach identity on the news subdomain (own DKIM reputation)
+ * - hiring: outreach identity on the apex hiring address when configured
+ */
+export type SenderProfile = "careers" | "updates" | "hiring";
+
+export function resolveSenderProfile(
+  profile: SenderProfile | undefined,
+): { from: string; stream: EmailStream } {
+  switch (profile) {
+    case "careers":
+      return { from: getTransactionalFromAddress(), stream: "transactional" };
+    case "hiring": {
+      const specific = (getEnv().EMAIL_FROM_HIRING ?? "").trim();
+      return {
+        from: specific
+          ? resolveFromAddress(specific, "EMAIL_FROM_HIRING")
+          : getOutreachFromAddress(),
+        stream: "outreach",
+      };
+    }
+    case "updates":
+    default:
+      return { from: getOutreachFromAddress(), stream: "outreach" };
+  }
+}
+
 export function getFromAddressForStream(stream: EmailStream): string {
   return stream === "outreach"
     ? getOutreachFromAddress()
@@ -359,13 +390,15 @@ export function buildResendEmailPayload(
 
 async function sendEmail(opts: {
   stream: EmailStream;
+  /** Explicit From override (already resolved + domain-validated by caller). */
+  from?: string;
   to: string;
   subject: string;
   html: string;
   headers?: Record<string, string>;
   tags?: Array<{ name: string; value: string }>;
 }): Promise<void> {
-  const from = getFromAddressForStream(opts.stream);
+  const from = opts.from ?? getFromAddressForStream(opts.stream);
   if (await emailDeliveryService.isSuppressed(opts.to)) {
     throw new Error("Email recipient is suppressed after a permanent bounce or spam complaint");
   }
@@ -1168,11 +1201,14 @@ export const emailService = {
     body: string;
     ctaLabel: string;
     closing: string;
+    senderProfile?: SenderProfile;
   }): Promise<void> {
     const position = data.jobTitle ?? "this role";
     const outreach = await prepareOutreach(data.email);
+    const sender = resolveSenderProfile(data.senderProfile);
     await sendEmail({
       stream: "outreach",
+      from: sender.from,
       to: data.email,
       subject: data.subject,
       html: formatReferralInvitationHtml({
@@ -1197,10 +1233,13 @@ export const emailService = {
     email: string;
     subject: string;
     body: string;
+    senderProfile?: SenderProfile;
   }): Promise<void> {
     const outreach = await prepareOutreach(data.email);
+    const sender = resolveSenderProfile(data.senderProfile);
     await sendEmail({
       stream: "outreach",
+      from: sender.from,
       to: data.email,
       subject: data.subject,
       html: formatCustomEmailHtml(data.subject, data.body, outreach.unsubscribeUrl),

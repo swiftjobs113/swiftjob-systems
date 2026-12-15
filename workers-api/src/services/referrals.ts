@@ -5,6 +5,7 @@ import {
   footprintRepository,
 } from "../repositories";
 import { emailService, getSupportMailbox } from "./email";
+import type { SenderProfile } from "./email";
 import { getPublicSiteUrl } from "./siteUrl";
 import type { CreateReferralInput, Referral } from "../schema";
 
@@ -651,6 +652,7 @@ export const referralService = {
     /** Skip the per-call daily-cap query — the route pre-checks the budget
      *  once for the whole batch (the atomic markSent claim still protects). */
     skipStatusCheck?: boolean;
+    senderProfile?: SenderProfile;
   }): Promise<{
     referral: Referral;
     created: boolean;
@@ -753,6 +755,7 @@ export const referralService = {
           vars,
         ),
         closing: interpolate(content.emailClosing ?? "", vars),
+        senderProfile: opts.senderProfile,
       });
       return { referral, created, sent: true };
     } catch (err) {

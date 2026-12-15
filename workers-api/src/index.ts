@@ -4257,6 +4257,7 @@ const mailSendSchema = z.object({
     .min(1)
     .max(100),
   mode: z.enum(["referral", "custom"]),
+  sender: z.enum(["careers", "updates", "hiring"]).optional(),
   referredBy: z.string().optional(),
   jobSlug: z.string().trim().min(1).optional(),
   subject: z.string().optional(),
@@ -4279,7 +4280,8 @@ app.post("/api/admin/mail/send", adminAuth, async (c) => {
         400,
       );
     }
-    const { recipients, mode, referredBy, jobSlug, subject, body } = parsed.data;
+    const { recipients, mode, sender, referredBy, jobSlug, subject, body } =
+      parsed.data;
     const actor = (c.get("user") as { email?: string })?.email ?? "admin";
 
     let referralJobTitle: string | undefined;
@@ -4346,6 +4348,7 @@ app.post("/api/admin/mail/send", adminAuth, async (c) => {
             referredBy,
             jobTitle: referralJobTitle,
             skipStatusCheck: true,
+            senderProfile: sender,
           });
           if (out.created) createdCount++;
           if (out.sent) {
@@ -4376,6 +4379,7 @@ app.post("/api/admin/mail/send", adminAuth, async (c) => {
               created: out.created,
               referredBy: referredBy?.trim() || null,
               jobTitle: referralJobTitle ?? null,
+              sender: sender ?? "updates",
             },
             status: out.sent ? "ok" : "failed",
             error: out.sent ? null : (out.error ?? "Send failed"),
@@ -4389,6 +4393,7 @@ app.post("/api/admin/mail/send", adminAuth, async (c) => {
             email,
             subject: cleanSubject,
             body: cleanBody,
+            senderProfile: sender,
           });
           sentCount++;
           results.push({ email, sent: true });
@@ -4397,7 +4402,7 @@ app.post("/api/admin/mail/send", adminAuth, async (c) => {
             action: "mail.custom_sent",
             targetType: "email",
             targetEmail: email,
-            detail: { subject: cleanSubject },
+            detail: { subject: cleanSubject, sender: sender ?? "updates" },
             status: "ok",
           });
         }

@@ -228,6 +228,7 @@ jobs:
           RESEND_WEBHOOK_SECRET: ${{ secrets.RESEND_WEBHOOK_SECRET }}
           EMAIL_FROM_TRANSACTIONAL: ${{ secrets.EMAIL_FROM_TRANSACTIONAL }}
           EMAIL_FROM_OUTREACH: ${{ secrets.EMAIL_FROM_OUTREACH }}
+          EMAIL_FROM_HIRING: ${{ secrets.EMAIL_FROM_HIRING }}
           EMAIL_POSTAL_ADDRESS: ${{ secrets.EMAIL_POSTAL_ADDRESS }}
           SUPPORT_EMAIL: ${{ secrets.SUPPORT_EMAIL }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
@@ -255,6 +256,9 @@ jobs:
           fi
           if [ -n "${EMAIL_FROM_OUTREACH:-}" ]; then
             printf '%s' "$EMAIL_FROM_OUTREACH" | pnpm exec wrangler secret put EMAIL_FROM_OUTREACH --name swiftjob-workers-api
+          fi
+          if [ -n "${EMAIL_FROM_HIRING:-}" ]; then
+            printf '%s' "$EMAIL_FROM_HIRING" | pnpm exec wrangler secret put EMAIL_FROM_HIRING --name swiftjob-workers-api
           fi
           if [ -n "${EMAIL_POSTAL_ADDRESS:-}" ]; then
             printf '%s' "$EMAIL_POSTAL_ADDRESS" | pnpm exec wrangler secret put EMAIL_POSTAL_ADDRESS --name swiftjob-workers-api
