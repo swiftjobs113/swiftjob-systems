@@ -20,9 +20,7 @@ import { PUBLIC_CONTACT_PHONE, PUBLIC_CONTACT_PHONE_HREF } from "@/lib/contact";
 import { fetchJobs } from "@/lib/jobsApi";
 import {
   fetchPublicActivity,
-  fetchPublicStats,
   type PublicActivityItem,
-  type PublicStats,
 } from "@/lib/campaignApi";
 import { ClientMarquee } from "@/components/site/ClientMarquee";
 import { PerchAdSlot } from "@/components/site/PerchAdSlot";
@@ -151,41 +149,6 @@ const steps = [
   ],
 ];
 
-/** Animated counter for real public stats; honours reduced-motion. */
-function AnimatedNumber({ value }: { value: number }) {
-  const ref = useRef<HTMLSpanElement | null>(null);
-  const [display, setDisplay] = useState(0);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return undefined;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setDisplay(value);
-      return undefined;
-    }
-    let raf = 0;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (!entries[0]?.isIntersecting) return;
-        observer.disconnect();
-        const started = performance.now();
-        const tick = (now: number) => {
-          const t = Math.min(1, (now - started) / 900);
-          setDisplay(Math.round(value * (1 - Math.pow(1 - t, 3))));
-          if (t < 1) raf = window.requestAnimationFrame(tick);
-        };
-        raf = window.requestAnimationFrame(tick);
-      },
-      { threshold: 0.35 },
-    );
-    observer.observe(el);
-    return () => {
-      observer.disconnect();
-      window.cancelAnimationFrame(raf);
-    };
-  }, [value]);
-  return <span ref={ref}>{display.toLocaleString()}</span>;
-}
-
 function formatRelativeTime(iso: string, lang: string): string {
   const base = lang.split(/[-_]/)[0]?.toLowerCase() || "en";
   const then = new Date(iso).getTime();
@@ -233,7 +196,6 @@ export function LandingPage() {
     return () => window.clearTimeout(retry);
   }, []);
   const [candidateSignedIn, setCandidateSignedIn] = useState(false);
-  const [publicStats, setPublicStats] = useState<PublicStats | null>(null);
   const [activityItems, setActivityItems] = useState<PublicActivityItem[]>([]);
   useEffect(() => {
     const syncSession = () => {
@@ -255,9 +217,6 @@ export function LandingPage() {
   }, []);
   useEffect(() => {
     let cancelled = false;
-    fetchPublicStats().then((stats) => {
-      if (!cancelled) setPublicStats(stats);
-    });
     fetchPublicActivity().then((items) => {
       if (!cancelled) setActivityItems(items);
     });
@@ -603,31 +562,6 @@ export function LandingPage() {
             </figure>
           </div>
         </section>
-
-        {publicStats &&
-          (publicStats.openJobs > 0 ||
-            publicStats.applicationsProcessed > 0 ||
-            publicStats.countriesReached > 0) && (
-            <section
-              className="landing-v2-stats-band"
-              aria-label="SwiftJob in numbers"
-            >
-              {[
-                { value: publicStats.openJobs, label: "Open remote roles" },
-                { value: publicStats.applicationsProcessed, label: "Applications processed" },
-                { value: publicStats.countriesReached, label: "Countries reached" },
-              ]
-                .filter((s) => s.value > 0)
-                .map((s) => (
-                  <div className="landing-v2-stat" key={s.label}>
-                    <strong>
-                      <AnimatedNumber value={s.value} />
-                    </strong>
-                    <span>{s.label}</span>
-                  </div>
-                ))}
-            </section>
-          )}
 
         <section className="landing-v2-section landing-v2-intro" id="about">
           <div className="landing-v2-section-label">01 / THE WORK</div>
