@@ -82,6 +82,7 @@ jobs:
         working-directory: ./artifacts/swiftjob-systems
         env:
           VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
         run: pnpm run build
 
   deploy-worker:
@@ -231,6 +232,7 @@ jobs:
           SUPPORT_EMAIL: ${{ secrets.SUPPORT_EMAIL }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
         run: |
           set -euo pipefail
           for var in DATABASE_URL RESEND_API_KEY EMAIL_FROM HR_EMAIL JWT_SECRET ADMIN_EMAIL ADMIN_PASSWORD; do
@@ -266,6 +268,9 @@ jobs:
           if [ -n "${GOOGLE_CLIENT_SECRET:-}" ]; then
             printf '%s' "$GOOGLE_CLIENT_SECRET" | pnpm exec wrangler secret put GOOGLE_CLIENT_SECRET --name swiftjob-workers-api
           fi
+          if [ -n "${TURNSTILE_SECRET_KEY:-}" ]; then
+            printf '%s' "$TURNSTILE_SECRET_KEY" | pnpm exec wrangler secret put TURNSTILE_SECRET_KEY --name swiftjob-workers-api
+          fi
 
   deploy-pages:
     name: Deploy Frontend to Cloudflare Pages
@@ -295,6 +300,7 @@ jobs:
         working-directory: ./artifacts/swiftjob-systems
         env:
           VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
         run: pnpm run build
 
       - name: Deploy to Cloudflare Pages
