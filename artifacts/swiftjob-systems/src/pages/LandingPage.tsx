@@ -786,9 +786,13 @@ export function LandingPage() {
               <h3>Complete the checks for your role</h3>
               <p>
                 Every application includes a compulsory technical check for your
-                computer, connection, and browser. Depending on the role, you
-                may also complete a typing test or a separate role assessment.
-                Your progress saves as you go.
+                connection and browser, plus — on Windows PCs — a one-time
+                System Checker download that confirms your computer's
+                specifications. The check page lists exactly what it reads
+                before you run anything, and it never runs a stress test or
+                collects serial numbers. Depending on the role, you may also
+                complete a typing test or a separate role assessment. Your
+                progress saves as you go.
               </p>
             </article>
             <article>

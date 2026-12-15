@@ -523,7 +523,7 @@ function NextStepPanel({
           <h3>Complete your technical check</h3>
           <p className="next-step-copy">
             {
-              "On your Windows PC, confirm the computer, connection, and browser you plan to use for this application. This technical check is separate from a role assessment: if the recruitment team advances you to Shortlisted, any role assessment will appear here as a separate next step."
+              "On your Windows PC, download the one-time SwiftJob System Checker, review exactly what it reads, and let it confirm your computer's specifications for this application. The check also covers your connection and browser. This technical check is separate from a role assessment: if the recruitment team advances you to Shortlisted, any role assessment will appear here as a separate next step."
             }
           </p>
           <Link href={assessmentUrl} className="button button-blue w-full sm:w-auto">
