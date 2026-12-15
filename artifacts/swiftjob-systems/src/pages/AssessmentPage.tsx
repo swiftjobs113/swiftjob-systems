@@ -841,7 +841,7 @@ export function AssessmentPage() {
                 <ShieldCheck size={18} />
                 <span>
                   {techCheckPending
-                    ? "This check is mandatory before we can move your application forward. Download and run the checker on your Windows PC first — it then opens a separate installer for you to review. Your report is sent only after the installer completes."
+                    ? "This check is mandatory before we can move your application forward. Download and run the one-time System Checker batch file on your Windows PC first — it lists exactly what it reads, installs nothing, and sends your report automatically when you type START in its window."
                     : "There is no pass mark and no time limit. Answer honestly — the goal is to help our team understand how you work."}
                 </span>
               </div>

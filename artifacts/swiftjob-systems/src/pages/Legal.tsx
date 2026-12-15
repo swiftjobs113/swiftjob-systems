@@ -192,12 +192,18 @@ export function PrivacyPolicy() {
         </li>
         <li>
           We never install software without your approval. The required
-          one-time System Checker collects device details. On Windows, the
-          single-file checker runs the system check first, then opens the normal
-          installer for you to review; you decide whether to install, and the
-          report is submitted only after the installer completes. On macOS, the
-          checker reports basic device details once and does not install
-          Windows software.
+          one-time System Checker is a batch file you download and run
+          yourself, on Windows PCs only. Before anything is collected, it
+          lists exactly what it reads (device type, manufacturer and model,
+          Windows edition, version and build, CPU, memory, graphics, disk
+          sizes and free space, the check date and time, and any existing
+          Windows system-rating score), and it runs only if you type START
+          in its window. It installs nothing, runs no stress test or new
+          benchmark, and does not collect serial numbers, personal
+          documents, passwords, or browsing history. The report is sent to
+          SwiftJob attached to your application, and the temporary report
+          file is deleted from your PC after sending. If you close the
+          window instead, nothing is collected or sent.
         </li>
       </ul>
 

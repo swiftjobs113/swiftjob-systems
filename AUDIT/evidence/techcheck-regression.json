@@ -1,16 +1,16 @@
 {
-  "environment": "Synthetic executable-bundle fixtures only; no real MSI access, execution, installation, external upload, or production access",
+  "environment": "Synthetic batch-package fixtures only; no real checker execution, installation, external upload, or production access",
   "results": [
     {
-      "name": "The downloaded ZIP contains exactly one self-contained executable",
+      "name": "The downloaded ZIP contains exactly one batch file",
       "status": "PASS"
     },
     {
-      "name": "The executable inside the ZIP embeds the BAT and original MSI with its versioned footer",
+      "name": "The batch file is a standalone consent-first script with no installer",
       "status": "PASS"
     },
     {
-      "name": "Windows package protocol is versioned and the launcher key is content-addressed",
+      "name": "The download package needs no stored binary components",
       "status": "PASS"
     },
     {
@@ -34,7 +34,7 @@
       "status": "PASS"
     },
     {
-      "name": "MSI is no longer offered as an independent token download",
+      "name": "There is no MSI checker download route",
       "status": "PASS"
     },
     {
@@ -42,27 +42,23 @@
       "status": "PASS"
     },
     {
-      "name": "Windows package route verifies its pinned components and returns a one-file ZIP",
+      "name": "Windows package route returns a one-file batch ZIP without stored binaries",
       "status": "PASS"
     },
     {
-      "name": "Install-window start time is stored privately in the existing report JSON without a schema migration",
+      "name": "Checker start time is stored privately in the existing report JSON without a schema migration",
       "status": "PASS"
     },
     {
-      "name": "Windows launcher discloses the collection and requires Continue before starting anything",
+      "name": "Windows batch discloses the collection and requires typing START before anything runs",
       "status": "PASS"
     },
     {
-      "name": "Windows launcher starts the installation window, scans concurrently with visible MSI, and reports only after success",
+      "name": "Windows batch sets the temp/report/error paths its PowerShell steps expect",
       "status": "PASS"
     },
     {
-      "name": "Windows launcher provides the report path expected by the generated checker batch",
-      "status": "PASS"
-    },
-    {
-      "name": "Windows launcher surfaces a specific start error from the checker script",
+      "name": "Windows batch surfaces a specific start error without hiding execution",
       "status": "PASS"
     },
     {
@@ -70,7 +66,7 @@
       "status": "PASS"
     },
     {
-      "name": "Bundle endpoint ignores metadata and fails closed when R2 launcher bytes do not match the pinned hash",
+      "name": "Download endpoint returns the one-time batch ZIP without stored binaries",
       "status": "PASS"
     },
     {
@@ -82,7 +78,7 @@
       "status": "PASS"
     },
     {
-      "name": "A token cannot submit hardware before its installer start event",
+      "name": "A token cannot submit hardware before its checker start event",
       "status": "PASS"
     },
     {

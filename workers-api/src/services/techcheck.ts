@@ -1,14 +1,12 @@
 import { neon } from "@neondatabase/serverless";
 import { getEnv } from "../config";
 
-export { CHECKER_MSI_R2_KEY, CHECKER_MSI_SHA256 } from "./techcheckPackage";
-
 // One-time Tech Checker infrastructure. Tokens are issued per application,
-// embedded in the single-file Windows executable or macOS .command, and
-// consumed after submission.
+// embedded in the one-time Windows batch checker, and consumed after
+// submission.
 
 const DOWNLOAD_TTL_MS = 30 * 60 * 1000; // 30 minutes to start the downloaded checker
-export const INSTALL_WINDOW_MS = 10 * 60 * 1000; // 10 minutes after MSI launch
+export const REPORT_WINDOW_MS = 10 * 60 * 1000; // 10 minutes after the checker starts
 const STARTED_AT_REPORT_KEY = "__swiftjobStartedAt";
 
 function randomToken(): string {
@@ -252,7 +250,7 @@ export const techCheckService = {
            END
        WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()
        RETURNING report->>'${STARTED_AT_REPORT_KEY}' AS started_at, expires_at`,
-      [await hashToken(token), INSTALL_WINDOW_MS],
+      [await hashToken(token), REPORT_WINDOW_MS],
     );
     if (!rows || rows.length === 0) return null;
     return {

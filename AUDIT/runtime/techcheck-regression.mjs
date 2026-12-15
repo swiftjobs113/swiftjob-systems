@@ -18,33 +18,16 @@ function check(name, fn) {
 const packageSource = await readFile(new URL('../../workers-api/src/services/techcheckPackage.ts', import.meta.url), 'utf8');
 const transformed = await esbuild.transform(packageSource, { loader: 'ts', format: 'esm' });
 const checkerPackage = await import(`data:text/javascript;base64,${Buffer.from(transformed.code).toString('base64')}`);
-const fixtureLauncher = new TextEncoder().encode('synthetic launcher fixture; never executed');
-const fixtureMsi = new TextEncoder().encode('synthetic MSI fixture bytes; never inspected or executed');
-const batch = checkerPackage.buildWindowsBundleBatch('https://api.example.test', 'a'.repeat(48));
+const batch = checkerPackage.buildWindowsCheckerBatch('https://api.example.test', 'a'.repeat(48));
 const fixtureBatch = new TextEncoder().encode(batch);
-const footer = checkerPackage.buildWindowsBundleFooter(
-  fixtureLauncher.byteLength,
-  fixtureBatch.byteLength,
-  fixtureMsi.byteLength,
-);
-const bundle = new Uint8Array(
-  await new Response(
-    checkerPackage.streamWindowsBundle([
-      fixtureLauncher,
-      fixtureBatch,
-      fixtureMsi,
-      footer,
-    ]),
-  ).arrayBuffer(),
-);
 const zip = checkerPackage.buildSingleFileZip(
-  "SwiftJob-SystemChecker.exe",
-  bundle,
+  "SwiftJob-SystemChecker.bat",
+  fixtureBatch,
   new Date("2026-09-24T12:00:00.000Z"),
 );
 
 check(
-  "The downloaded ZIP contains exactly one self-contained executable",
+  "The downloaded ZIP contains exactly one batch file",
   () => {
     const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
     assert.equal(view.getUint32(0, true), 0x04034b50);
@@ -61,8 +44,8 @@ check(
       zip.subarray(nameStart, nameStart + nameLength),
     );
     const dataLength = view.getUint32(18, true);
-    assert.equal(entryName, "SwiftJob-SystemChecker.exe");
-    assert.deepEqual(zip.subarray(dataStart, dataStart + dataLength), bundle);
+    assert.equal(entryName, "SwiftJob-SystemChecker.bat");
+    assert.deepEqual(zip.subarray(dataStart, dataStart + dataLength), fixtureBatch);
     assert.equal(view.getUint32(dataStart + dataLength, true), 0x02014b50);
     const endOffset = zip.byteLength - 22;
     const end = new DataView(zip.buffer, zip.byteOffset + endOffset, 22);
@@ -83,50 +66,23 @@ check(
 );
 
 check(
-  "The executable inside the ZIP embeds the BAT and original MSI with its versioned footer",
+  "The batch file is a standalone consent-first script with no installer",
   () => {
-    assert.notEqual(new DataView(bundle.buffer).getUint32(0, true), 0x04034b50);
-    assert.deepEqual(
-      bundle.subarray(0, fixtureLauncher.length),
-      fixtureLauncher,
-    );
-    const batchStart = fixtureLauncher.length;
-    assert.deepEqual(
-      bundle.subarray(batchStart, batchStart + fixtureBatch.length),
-      fixtureBatch,
-    );
-    const msiStart = batchStart + fixtureBatch.length;
-    assert.deepEqual(
-      bundle.subarray(msiStart, msiStart + fixtureMsi.length),
-      fixtureMsi,
-    );
-    const footerStart =
-      bundle.length - checkerPackage.CHECKER_BUNDLE_FOOTER_SIZE;
-    assert.deepEqual(bundle.subarray(footerStart), footer);
-    const footerView = new DataView(
-      bundle.buffer,
-      footerStart,
-      footer.byteLength,
-    );
-    assert.equal(
-      new TextDecoder().decode(bundle.subarray(footerStart, footerStart + 8)),
-      "SJTCBNDL",
-    );
-    assert.equal(
-      footerView.getUint32(8, true),
-      checkerPackage.CHECKER_BUNDLE_VERSION,
-    );
-    assert.equal(footerView.getUint32(8, true), 2);
-    assert.equal(footerView.getUint32(12, true), fixtureLauncher.length);
-    assert.equal(footerView.getUint32(16, true), fixtureBatch.length);
-    assert.equal(footerView.getUint32(20, true), fixtureMsi.length);
+    assert.match(batch, /Type START and press Enter to run the check now/);
+    assert.match(batch, /Nothing has been collected yet/);
+    assert.match(batch, /It installs nothing/);
+    assert.match(batch, /does NOT run a stress test or a new/);
+    assert.match(batch, /does NOT collect serial numbers/);
+    assert.doesNotMatch(batch, /msiexec/i);
+    assert.doesNotMatch(batch, /\.msi/i);
+    assert.doesNotMatch(batch, /WindowStyle Hidden/);
   },
 );
 
-check('Windows package protocol is versioned and the launcher key is content-addressed', () => {
-  assert.equal(checkerPackage.CHECKER_BUNDLE_VERSION, 2);
-  assert.match(checkerPackage.CHECKER_LAUNCHER_R2_KEY, /sha256-[a-f0-9]{64}/);
-  assert.match(checkerPackage.CHECKER_LAUNCHER_SHA256, /^[A-F0-9]{64}$/);
+check('The download package needs no stored binary components', () => {
+  assert.doesNotMatch(packageSource, /R2_KEY|_SHA256\s*=|BUNDLE|streamWindowsBundle/);
+  assert.equal(checkerPackage.CHECKER_MSI_SHA256, undefined);
+  assert.equal(checkerPackage.buildWindowsBundleFooter, undefined);
 });
 
 check('Windows checker collects detailed hardware, OS, storage, and available WinSAT data', () => {
@@ -144,16 +100,17 @@ check('Windows checker collects detailed hardware, OS, storage, and available Wi
 check(
   "Windows runner uses its collect/submit steps and does not run a stress benchmark",
   () => {
-    assert.match(batch, /"collect" goto collect/);
-    assert.match(batch, /"start" goto start/);
-    assert.match(batch, /"submit" goto submit/);
+    assert.match(batch, /call :collect/);
+    assert.match(batch, /call :start/);
+    assert.match(batch, /call :submit/);
     assert.match(batch, /api\/tech-check\/start\//);
     assert.match(batch, /Invoke-RestMethod -Method Post/);
     assert.match(batch, /-TimeoutSec 15/);
     assert.match(batch, /for\(\$attempt=1;\$attempt -le 3;\$attempt\+\+\)/);
     assert.match(batch, /expired or was already used/);
     assert.match(batch, /SWIFTJOB_TECHCHECK_ERROR/);
-    assert.match(batch, /WindowStyle Hidden/);
+    assert.doesNotMatch(batch, /WindowStyle Hidden/);
+    assert.doesNotMatch(batch, /msiexec/i);
     assert.match(batch, /Existing Windows System Assessment score/);
     assert.doesNotMatch(batch, /winsat\.exe\s+(formal|cpu|mem|disk|dwm|d3d)/i);
     assert.doesNotMatch(batch, /ExecutionPolicy Bypass|computername|hostname/i);
@@ -161,7 +118,7 @@ check(
 );
 check("Windows runner rejects malformed one-time tokens", () => {
   assert.throws(() =>
-    checkerPackage.buildWindowsBundleBatch(
+    checkerPackage.buildWindowsCheckerBatch(
       "https://api.example.test",
       "not-a-token",
     ),
@@ -212,7 +169,7 @@ check('Generated checker source does not bypass execution policy or collect host
 });
 
 const directMsi = await h.request('/api/tech-check/download/msi/not-a-real-token');
-check('MSI is no longer offered as an independent token download', () => assert.equal(directMsi.status, 404));
+check('There is no MSI checker download route', () => assert.equal(directMsi.status, 404));
 const invalidPackage = await h.request('/api/tech-check/download/not-a-real-token');
 check('Checker package endpoint still rejects invalid or expired tokens', () => assert.equal(invalidPackage.status, 410));
 
@@ -221,35 +178,26 @@ const workerIndexSource = await readFile(
   "utf8",
 );
 check(
-  "Windows package route verifies its pinned components and returns a one-file ZIP",
+  "Windows package route returns a one-file batch ZIP without stored binaries",
   () => {
     const routeStart = workerIndexSource.indexOf(
       'app.get("/api/tech-check/download/:token"',
     );
-    const launcherRead = workerIndexSource.indexOf(
-      "launcherObject.arrayBuffer()",
+    const routeEnd = workerIndexSource.indexOf(
+      'app.get("/api/tech-check/download/msi/:token"',
       routeStart,
     );
-    const hashCheck = workerIndexSource.indexOf(
-      "(await sha256Hex(launcher)) !== CHECKER_LAUNCHER_SHA256",
-      routeStart,
-    );
-    const zipBuild = workerIndexSource.indexOf(
-      "const archive = buildSingleFileZip(",
-      routeStart,
-    );
-    assert.ok(
-      routeStart >= 0 &&
-        launcherRead > routeStart &&
-        hashCheck > launcherRead &&
-        hashCheck < zipBuild,
-    );
+    const routeSource = workerIndexSource.slice(routeStart, routeEnd);
+    assert.ok(routeStart >= 0 && routeEnd > routeStart);
+    assert.match(routeSource, /buildWindowsCheckerBatch\(origin, c\.req\.param\("token"\)\)/);
+    assert.match(routeSource, /buildSingleFileZip\(\s*"SwiftJob-SystemChecker\.bat"/);
+    assert.doesNotMatch(routeSource, /R2_BUCKET|CHECKER_|sha256Hex/);
     assert.match(
-      workerIndexSource.slice(zipBuild),
+      routeSource,
       /Content-Type": "application\/zip"/,
     );
     assert.match(
-      workerIndexSource.slice(zipBuild),
+      routeSource,
       /filename="SwiftJob-SystemChecker\.zip"/,
     );
   },
@@ -257,119 +205,47 @@ check(
 
 const techCheckServiceSource = await readFile(new URL('../../workers-api/src/services/techcheck.ts', import.meta.url), 'utf8');
 const schemaSource = await readFile(new URL('../../workers-api/src/services/schema.ts', import.meta.url), 'utf8');
-check('Install-window start time is stored privately in the existing report JSON without a schema migration', () => {
+check('Checker start time is stored privately in the existing report JSON without a schema migration', () => {
   assert.match(techCheckServiceSource, /__swiftjobStartedAt/);
   assert.match(techCheckServiceSource, /jsonb_set\(/);
   assert.match(techCheckServiceSource, /publicSystemReport\(/);
   assert.doesNotMatch(schemaSource, /tech_check_tokens.*started_at/s);
 });
 
-const launcherSource = await readFile(
-  new URL(
-    "../../workers-api/tools/techcheck-launcher/Program.cs",
-    import.meta.url,
-  ),
-  "utf8",
-);
 check(
-  "Windows launcher discloses the collection and requires Continue before starting anything",
+  "Windows batch discloses the collection and requires typing START before anything runs",
   () => {
-    const consent = launcherSource.indexOf("if (!ShowConsentPrompt())");
-    const start = launcherSource.indexOf('RunBatch(batchPath, "start"');
-    const collect = launcherSource.indexOf("Task<int> collectTask = Task.Run(");
-    const launch = launcherSource.indexOf("Process.Start(installerInfo)");
-    assert.ok(consent >= 0 && consent < start);
-    assert.match(launcherSource, /Text = "Continue"/);
-    assert.match(launcherSource, /Text = "Cancel"/);
-    assert.match(launcherSource, /computer manufacturer and model/);
-    assert.match(
-      launcherSource,
-      /Windows edition, version, build, architecture, and system type/,
-    );
-    assert.match(
-      launcherSource,
-      /report is sent to SwiftJob and attached to your application only after the installer completes successfully/,
-    );
-    assert.ok(start < collect && collect < launch);
-    assert.match(launcherSource, /scan and installer will not start/i);
+    const consent = batch.indexOf('set /p "SWIFTJOB_CONFIRM=');
+    const start = batch.indexOf("call :start");
+    const collect = batch.indexOf("call :collect");
+    const submit = batch.indexOf("call :submit");
+    assert.ok(consent >= 0 && consent < start && start < collect && collect < submit);
+    assert.match(batch, /Nothing has been collected yet/);
+    assert.match(batch, /close this window to cancel/i);
+    assert.match(batch, /manufacturer and model/);
+    assert.match(batch, /Windows edition, version, build,/);
+    assert.match(batch, /Send that report to SwiftJob, attached to your application/);
+    assert.match(batch, /10 minutes/);
   },
 );
 check(
-  "Windows launcher starts the installation window, scans concurrently with visible MSI, and reports only after success",
+  "Windows batch sets the temp/report/error paths its PowerShell steps expect",
   () => {
-    const stopwatch = launcherSource.indexOf(
-      "Stopwatch installWindow = Stopwatch.StartNew()",
-    );
-    const start = launcherSource.indexOf('RunBatch(batchPath, "start"');
-    const collect = launcherSource.indexOf("Task<int> collectTask = Task.Run(");
-    const launch = launcherSource.indexOf("Process.Start(installerInfo)");
-    const wait = launcherSource.indexOf("installer.WaitForExit(250)");
-    const collectionResult = launcherSource.indexOf(
-      "int collectExit = collectTask.GetAwaiter().GetResult()",
-    );
-    const finalDeadlineCheck = launcherSource.lastIndexOf(
-      "if (installWindow.ElapsedMilliseconds >= InstallWindowMilliseconds)",
-    );
-    const submit = launcherSource.indexOf('RunBatch(batchPath, "submit"');
-    assert.ok(stopwatch >= 0 && stopwatch < start);
-    assert.ok(start < collect && collect < launch);
-    assert.ok(
-      launch < wait &&
-        wait < collectionResult &&
-        collectionResult < finalDeadlineCheck &&
-        finalDeadlineCheck < submit,
-    );
-    assert.match(
-      launcherSource,
-      /InstallWindowMilliseconds = 10 \* 60 \* 1000/,
-    );
-    assert.match(launcherSource, /PackageVersion = 2/);
-    assert.match(launcherSource, /version != PackageVersion/);
-    assert.match(
-      launcherSource,
-      /installerInfo\.WindowStyle = ProcessWindowStyle\.Normal/,
-    );
-    assert.match(launcherSource, /ProcessStartInfo\(\s*"msiexec\.exe"/);
-    assert.match(
-      launcherSource,
-      /installerExit != 0 && installerExit != 3010 && installerExit != 1641/,
-    );
-    assert.doesNotMatch(launcherSource, /\/(?:qn|quiet|passive)\b/i);
-    assert.match(launcherSource, /installer was not stopped/);
-    assert.doesNotMatch(launcherSource, /SchedulePackageDeletion|Remove-Item/);
-    assert.equal(
-      launcherSource.match(
-        /ExpectedMsiSha256\s*=\s*\r?\n\s*"([A-F0-9]+)"/,
-      )?.[1],
-      checkerPackage.CHECKER_MSI_SHA256,
-    );
-  },
-);
-check(
-  "Windows launcher provides the report path expected by the generated checker batch",
-  () => {
-    assert.match(
-      launcherSource,
-      /EnvironmentVariables\["SWIFTJOB_TECHCHECK_TEMP"\]\s*=\s*tempDirectory/,
-    );
-    assert.match(
-      launcherSource,
-      /EnvironmentVariables\["SWIFTJOB_TECHCHECK_REPORT"\]\s*=\s*Path\.Combine\(tempDirectory,\s*ReportFileName\)/,
-    );
-    assert.match(batch, /SWIFTJOB_TECHCHECK_REPORT/);
+    assert.match(batch, /set "SWIFTJOB_TECHCHECK_TEMP=/);
+    assert.match(batch, /set "SWIFTJOB_TECHCHECK_REPORT=/);
+    assert.match(batch, /set "SWIFTJOB_TECHCHECK_ERROR=/);
     assert.match(batch, /WriteAllText\(\$env:SWIFTJOB_TECHCHECK_REPORT/);
     assert.match(batch, /\$path=\$env:SWIFTJOB_TECHCHECK_REPORT/);
+    assert.match(batch, /Remove-Item -LiteralPath \$path -Force/);
   },
 );
 check(
-  "Windows launcher surfaces a specific start error from the checker script",
+  "Windows batch surfaces a specific start error without hiding execution",
   () => {
-    assert.match(launcherSource, /StartErrorFileName = "start-error\.txt"/);
-    assert.match(launcherSource, /ReadStartError\(startErrorPath\)/);
-    assert.match(
-      launcherSource,
-      /EnvironmentVariables\["SWIFTJOB_TECHCHECK_ERROR"\]/,
-    );
+    assert.match(batch, /start-error\.txt/);
+    assert.match(batch, /type "%SWIFTJOB_TECHCHECK_ERROR%"/);
+    assert.doesNotMatch(batch, /WindowStyle Hidden/);
+    assert.doesNotMatch(batch, /msiexec/i);
   },
 );
 
@@ -388,24 +264,24 @@ check(
     assert.match(preChecksSource, /method: "POST"/);
     assert.match(preChecksSource, /setToolVerified\(true\)/);
     assert.match(preChecksSource, /systemAutoAdvanceRef/);
-    assert.match(preChecksSource, /finish the installer within 10 minutes/);
-    assert.match(preChecksSource, /secure installation window is active/);
+    assert.match(preChecksSource, /send the report within 10 minutes/);
+    assert.match(preChecksSource, /Your checker is running/);
     assert.match(
       preChecksSource,
-      /review a Continue\/Cancel notice first/,
+      /type START and press Enter/,
     );
     assert.match(
       preChecksSource,
-      /SmartScreen may warn about an unknown publisher/,
+      /It installs nothing/,
     );
     assert.match(
       preChecksSource,
-      /Download the ZIP and extract its single EXE/,
+      /extract SwiftJob-SystemChecker\.bat/,
     );
     assert.match(preChecksSource, /Download checker ZIP/);
     assert.match(
       preChecksSource,
-      /sent to SwiftJob and attached to this application only after the installer finishes successfully/,
+      /sent to SwiftJob and attached to this application only after the scan finishes/,
     );
     assert.doesNotMatch(preChecksSource, /Verify report|45_000|Complete check/);
   },
@@ -458,22 +334,11 @@ const applicationA = await seedCandidate(candidateA.email, candidateA.referenceC
 const applicationB = await seedCandidate(candidateB.email, candidateB.referenceCode);
 const tokenA = await requestCandidateToken(applicationA, candidateA.email, candidateA.referenceCode);
 const tokenB = await requestCandidateToken(applicationB, candidateB.email, candidateB.referenceCode);
-let mismatchedLauncherBytesRead = false;
-const originalR2Get = h.env.R2_BUCKET.get;
-h.env.R2_BUCKET.get = async () => ({
-  size: 4,
-  customMetadata: { bundleVersion: '1' },
-  async arrayBuffer() {
-    mismatchedLauncherBytesRead = true;
-    return new Uint8Array([0, 1, 2, 3]).buffer;
-  },
-});
-const mismatchedLauncherDownload = await h.request(`/api/tech-check/download/${tokenB}`);
-h.env.R2_BUCKET.get = originalR2Get;
-check('Bundle endpoint ignores metadata and fails closed when R2 launcher bytes do not match the pinned hash', () => {
-  assert.equal(mismatchedLauncherDownload.status, 503);
-  assert.equal(mismatchedLauncherBytesRead, true);
-  assert.equal(mismatchedLauncherDownload.headers['cache-control'], 'no-store');
+const batchDownload = await h.request(`/api/tech-check/download/${tokenB}`);
+check('Download endpoint returns the one-time batch ZIP without stored binaries', () => {
+  assert.equal(batchDownload.status, 200);
+  assert.match(batchDownload.headers['content-disposition'] ?? '', /SwiftJob-SystemChecker\.zip/);
+  assert.match(batchDownload.headers['cache-control'] ?? '', /no-store/);
 });
 const wrongOwnerToken = await h.request('/api/tech-check/token', {
   method: 'POST', body: statusBody(applicationA, candidateB.email, candidateB.referenceCode),
@@ -489,7 +354,7 @@ check('Token issuance no longer accepts PII-bearing GET URLs', () => assert.equa
 
 await (async () => {
   const beforeStart = await h.request(`/api/tech-check/status/${tokenA}`);
-  check('A token cannot submit hardware before its installer start event', () => {
+  check('A token cannot submit hardware before its checker start event', () => {
     assert.equal(beforeStart.status, 200);
     assert.equal(beforeStart.data.startedAt, null);
     assert.equal(beforeStart.data.used, false);
@@ -649,6 +514,6 @@ await (async () => {
 })();
 
 console.log(JSON.stringify(checks, null, 2));
-await writeFile(new URL('../evidence/techcheck-regression.json', import.meta.url), JSON.stringify({ environment: 'Synthetic executable-bundle fixtures only; no real MSI access, execution, installation, external upload, or production access', results: checks }, null, 2));
+await writeFile(new URL('../evidence/techcheck-regression.json', import.meta.url), JSON.stringify({ environment: 'Synthetic batch-package fixtures only; no real checker execution, installation, external upload, or production access', results: checks }, null, 2));
 await h.close();
 if (checks.some(x => x.status === 'FAIL')) process.exitCode = 1;

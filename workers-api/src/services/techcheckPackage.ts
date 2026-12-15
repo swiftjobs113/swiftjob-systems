@@ -1,18 +1,14 @@
-export const CHECKER_MSI_R2_KEY =
-  "private/tech-check/sha256-891cd20daf021cfc407281667be16abf6c6f7ae333d179c3c0b75df4e9d649b0/swiftjob-techchecker.msi";
-export const CHECKER_MSI_SHA256 =
-  "891CD20DAF021CFC407281667BE16ABF6C6F7AE333D179C3C0B75DF4E9D649B0";
-export const CHECKER_LAUNCHER_R2_KEY =
-  "private/tech-check/launcher/sha256-89d0228714c5e879f8ce3c92a9c43c760da0222cac6a7cc280035c84e7a7a4ed/SwiftJob-TechCheck-Launcher.exe";
-export const CHECKER_LAUNCHER_SHA256 =
-  "89D0228714C5E879F8CE3C92A9C43C760DA0222CAC6A7CC280035C84E7A7A4ED";
-
-export const MAX_CHECKER_MSI_BYTES = 16 * 1024 * 1024;
-export const MAX_CHECKER_LAUNCHER_BYTES = 8 * 1024 * 1024;
-export const CHECKER_BUNDLE_FOOTER_SIZE = 24;
-export const CHECKER_BUNDLE_VERSION = 2;
-
-const BUNDLE_MAGIC = new TextEncoder().encode("SJTCBNDL");
+// One-time Windows System Checker package.
+//
+// The candidate downloads a ZIP containing exactly one batch file
+// (SwiftJob-SystemChecker.bat), generated per application with that
+// application's one-time token embedded. Double-clicking the batch shows a
+// disclosure notice first; nothing is collected until the candidate types
+// START. The batch then confirms the start with the server (10-minute
+// report window), collects the disclosed system details with read-only
+// CIM queries, and submits the report. No installer, no launcher binary,
+// no stress test or new benchmark, and no device-unique identifier is
+// collected; a pre-existing Windows WinSAT score is read when present.
 
 const ZIP_CRC32_TABLE = (() => {
   const table = new Uint32Array(256);
@@ -122,78 +118,13 @@ export function buildSingleFileZip(
   return archive;
 }
 
-export function buildWindowsBundleFooter(
-  launcherLength: number,
-  batchLength: number,
-  msiLength: number,
-): Uint8Array {
-  const lengths = [launcherLength, batchLength, msiLength];
-  if (
-    lengths.some(
-      (length) =>
-        !Number.isSafeInteger(length) || length <= 0 || length > 0x7fffffff,
-    )
-  ) {
-    throw new RangeError("The Windows checker package has an invalid component size.");
-  }
-
-  const footer = new Uint8Array(CHECKER_BUNDLE_FOOTER_SIZE);
-  footer.set(BUNDLE_MAGIC, 0);
-  const view = new DataView(footer.buffer);
-  view.setUint32(8, CHECKER_BUNDLE_VERSION, true);
-  view.setInt32(12, launcherLength, true);
-  view.setInt32(16, batchLength, true);
-  view.setInt32(20, msiLength, true);
-  return footer;
-}
-
-/** Stream the launcher's single-file format: launcher + checker BAT + MSI + footer. */
-export function streamWindowsBundle(
-  parts: Array<Uint8Array | ReadableStream<Uint8Array>>,
-): ReadableStream<Uint8Array> {
-  let partIndex = 0;
-  let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
-
-  return new ReadableStream<Uint8Array>({
-    async pull(controller) {
-      try {
-        while (partIndex < parts.length) {
-          const part = parts[partIndex];
-          if (part instanceof Uint8Array) {
-            partIndex += 1;
-            if (part.byteLength > 0) controller.enqueue(part);
-            continue;
-          }
-
-          reader ??= part.getReader();
-          const result = await reader.read();
-          if (result.done) {
-            reader.releaseLock();
-            reader = null;
-            partIndex += 1;
-            continue;
-          }
-          controller.enqueue(result.value);
-          return;
-        }
-        controller.close();
-      } catch (error) {
-        controller.error(error);
-      }
-    },
-    async cancel(reason) {
-      if (reader) await reader.cancel(reason);
-    },
-  });
-}
-
 /**
- * After the candidate confirms the disclosed inventory, the launcher gathers
- * it locally while the normal MSI is open, then submits only after that exact
- * installer process reports success. No stress benchmark or device-unique
- * identifier is collected.
+ * Build the standalone one-time checker batch file. The candidate runs it
+ * deliberately by double-clicking, reads the disclosure, and must type
+ * START before anything is collected or sent. Closing the window at the
+ * prompt (or typing anything else) cancels with nothing collected.
  */
-export function buildWindowsBundleBatch(apiBase: string, token: string): string {
+export function buildWindowsCheckerBatch(apiBase: string, token: string): string {
   if (!/^[a-f0-9]{48}$/i.test(token)) {
     throw new TypeError("The one-time checker token is invalid.");
   }
@@ -265,29 +196,86 @@ export function buildWindowsBundleBatch(apiBase: string, token: string): string 
     "Remove-Item -LiteralPath $path -Force",
   ].join("; ");
 
-  return `@echo off
-setlocal
-if not defined SWIFTJOB_TECHCHECK_TEMP exit /b 3
-if /i "%~1"=="collect" goto collect
-if /i "%~1"=="start" goto start
-if /i "%~1"=="submit" goto submit
-exit /b 2
-
-:collect
-powershell.exe -NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -Command "${collectPs.replace(/"/g, '\\"')}"
-if errorlevel 1 exit /b 1
-exit /b 0
-
-:start
-powershell.exe -NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -Command "${startPs.replace(/"/g, '\\"')}"
-if errorlevel 1 exit /b 1
-exit /b 0
-
-:submit
-powershell.exe -NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -Command "${submitPs.replace(/"/g, '\\"')}"
-if errorlevel 1 exit /b 1
-exit /b 0
-`;
+  const lines = [
+    "@echo off",
+    "setlocal",
+    "title SwiftJob System Checker - one-time check",
+    'set "SWIFTJOB_TECHCHECK_TEMP=%TEMP%\\SwiftJobTechCheck"',
+    'set "SWIFTJOB_TECHCHECK_REPORT=%SWIFTJOB_TECHCHECK_TEMP%\\report.json"',
+    'set "SWIFTJOB_TECHCHECK_ERROR=%SWIFTJOB_TECHCHECK_TEMP%\\start-error.txt"',
+    'if not exist "%SWIFTJOB_TECHCHECK_TEMP%" mkdir "%SWIFTJOB_TECHCHECK_TEMP%"',
+    "echo ============================================================",
+    "echo  SwiftJob System Checker - one-time check",
+    "echo ============================================================",
+    "echo.",
+    "echo This checker is tied to your application and runs once.",
+    "echo Nothing has been collected yet.",
+    "echo.",
+    "echo When you type START, it will:",
+    "echo  1. Confirm the check start with SwiftJob (you then have 10 minutes",
+    "echo     to finish; the report must be sent within that window).",
+    "echo  2. Read these details from this PC: device type (laptop/desktop);",
+    "echo     manufacturer and model; Windows edition, version, build,",
+    "echo     architecture and system type; CPU model, cores, threads and",
+    "echo     maximum clock; installed and available memory; graphics",
+    "echo     adapter, driver version and reported memory; each fixed",
+    "echo     disk's letter, total size and free space; the check date/time;",
+    "echo     and any existing Windows system-rating score on this PC.",
+    "echo  3. Send that report to SwiftJob, attached to your application,",
+    "echo     then delete the temporary report file from this PC.",
+    "echo.",
+    "echo It installs nothing. It does NOT run a stress test or a new",
+    "echo benchmark, and does NOT collect serial numbers, personal",
+    "echo documents, passwords, or browsing history.",
+    "echo.",
+    'set /p "SWIFTJOB_CONFIRM=Type START and press Enter to run the check now, or close this window to cancel: "',
+    'if /i not "%SWIFTJOB_CONFIRM%"=="START" goto cancelled',
+    "echo.",
+    "echo Starting the check...",
+    "call :start",
+    "if errorlevel 1 goto failed",
+    "echo Collecting system details...",
+    "call :collect",
+    "if errorlevel 1 goto failed",
+    "echo Sending your report to SwiftJob...",
+    "call :submit",
+    "if errorlevel 1 goto failed",
+    "echo.",
+    "echo Done. Your report was sent to SwiftJob.",
+    "echo You can close this window and return to your application page.",
+    "pause>nul",
+    'rmdir /s /q "%SWIFTJOB_TECHCHECK_TEMP%" 2>nul',
+    "exit /b 0",
+    "",
+    ":cancelled",
+    "echo Cancelled. Nothing was collected or sent.",
+    'rmdir /s /q "%SWIFTJOB_TECHCHECK_TEMP%" 2>nul',
+    "pause>nul",
+    "exit /b 0",
+    "",
+    ":failed",
+    "echo.",
+    "echo The check did not complete.",
+    'if exist "%SWIFTJOB_TECHCHECK_ERROR%" type "%SWIFTJOB_TECHCHECK_ERROR%"',
+    "echo If this checker expired or was already used, return to your",
+    "echo application page and download a fresh checker.",
+    "pause",
+    "exit /b 1",
+    "",
+    ":start",
+    `powershell.exe -NoLogo -NoProfile -NonInteractive -Command "${startPs.replace(/"/g, '\\"')}"`,
+    "exit /b %errorlevel%",
+    "",
+    ":collect",
+    `powershell.exe -NoLogo -NoProfile -NonInteractive -Command "${collectPs.replace(/"/g, '\\"')}"`,
+    "exit /b %errorlevel%",
+    "",
+    ":submit",
+    `powershell.exe -NoLogo -NoProfile -NonInteractive -Command "${submitPs.replace(/"/g, '\\"')}"`,
+    "exit /b %errorlevel%",
+    "",
+  ];
+  return lines.join("\r\n");
 }
 
 export async function sha256Hex(bytes: Uint8Array): Promise<string> {

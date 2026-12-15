@@ -272,7 +272,7 @@ export function PreChecks({
   };
 
   // Poll automatically after download (or after resuming an in-progress
-  // application). Before launch, check slowly; once the installer starts,
+  // application). Before launch, check slowly; once the checker starts,
   // check every five seconds until its server-issued ten-minute deadline.
   useEffect(() => {
     if (!downloaded || toolVerified || toolRunState === "expired") return;
@@ -321,7 +321,7 @@ export function PreChecks({
           setToolRunState("expired");
           setToolError(
             data.startedAt
-              ? "The ten-minute installation window expired before a successful report arrived. Request a fresh checker to try again."
+              ? "The ten-minute sending window expired before a successful report arrived. Request a fresh checker to try again."
               : "The checker link expired before it was started. Download a fresh checker to continue.",
           );
           setVerifying(false);
@@ -667,7 +667,7 @@ export function PreChecks({
               style={{ fontSize: 12.5, color: "#66706a", margin: "6px 0 12px" }}
             >
               {platform === "windows"
-                ? "Download the ZIP and extract its single EXE (SwiftJob-SystemChecker.exe). Open it to review a Continue/Cancel notice first — nothing runs until you click Continue. Continue starts the scan in the background while the standard Windows Installer opens in its normal window. The scan reads: device type (laptop or desktop); manufacturer and model; Windows edition, version, build, architecture and system type; CPU model, cores, threads and maximum clock; installed and available memory; graphics adapter, driver version and reported memory; each fixed disk's letter, total size and free space; the date and time of the check; and any existing Windows system-rating score already stored on this PC. It does not run a stress test or a new benchmark, and it does not collect serial numbers, personal documents, passwords, or browsing history. Your report is sent to SwiftJob and attached to this application only after the installer finishes successfully — canceling at the notice or in the installer sends nothing, and the temporary report file is deleted from your PC after sending. This download is one-time and tied to your application: start the EXE within 30 minutes and finish the installer within 10 minutes of starting. If it expires or was already used, the checker will tell you to return here and download a fresh one. Because the checker is unsigned, Windows SmartScreen may warn about an unknown publisher — only continue with the file you downloaded from this page (More info → Run anyway), and never turn off Windows security features to run it."
+                ? "Download the ZIP and extract SwiftJob-SystemChecker.bat. Double-click it to open a check window — nothing is collected until you type START and press Enter there. The window lists exactly what is read before it runs: device type (laptop or desktop); manufacturer and model; Windows edition, version, build, architecture and system type; CPU model, cores, threads and maximum clock; installed and available memory; graphics adapter, driver version and reported memory; each fixed disk's letter, total size and free space; the date and time of the check; and any existing Windows system-rating score already stored on this PC. It installs nothing, does not run a stress test or a new benchmark, and does not collect serial numbers, personal documents, passwords, or browsing history. The report is sent to SwiftJob and attached to this application only after the scan finishes, and the temporary report file is deleted from your PC after sending. This download is one-time and tied to your application: start it within 30 minutes and send the report within 10 minutes of starting. If it expires or was already used, the checker window will tell you to return here and download a fresh one. Windows may ask before running a downloaded file — only run the batch file you downloaded from this page, and never turn off Windows security features to run it."
                 : platform === "macos"
                   ? "The SwiftJob technical check must be downloaded and completed on a Windows PC. Please open this page on a Windows computer to continue."
                   : "The SwiftJob technical check must be downloaded and completed on a Windows PC. Please open this page on a Windows computer to continue."}
@@ -713,7 +713,7 @@ export function PreChecks({
                 {toolRunState === "running"
                   ? (() => {
                       const seconds = Math.max(0, Math.ceil((tokenExpiry.getTime() - statusClock) / 1000));
-                      return `Installation window: ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")} remaining.`;
+                      return `Time left to send your report: ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")} remaining.`;
                     })()
                   : `Start the checker by ${tokenExpiry.toLocaleTimeString([], {
                       hour: "2-digit",
@@ -724,7 +724,7 @@ export function PreChecks({
             {downloaded && !toolVerified && (
               <p role="status" aria-live="polite" style={{ fontSize: 12.5, color: "#66706a", marginTop: 8 }}>
                 {toolRunState === "running"
-                  ? "The secure installation window is active. This page is checking automatically for a successful report."
+                  ? "Your checker is running. This page is checking automatically for your report."
                   : toolRunState === "expired"
                     ? "This checker has expired. Download a fresh one to retry."
                     : verifying

@@ -38,16 +38,8 @@ import {
   isUsableTechCheckReport,
 } from "./services/techcheck";
 import {
-  CHECKER_LAUNCHER_R2_KEY,
-  CHECKER_LAUNCHER_SHA256,
-  CHECKER_MSI_R2_KEY,
-  CHECKER_MSI_SHA256,
-  MAX_CHECKER_LAUNCHER_BYTES,
-  MAX_CHECKER_MSI_BYTES,
-  buildWindowsBundleBatch,
-  buildWindowsBundleFooter,
+  buildWindowsCheckerBatch,
   buildSingleFileZip,
-  sha256Hex,
 } from "./services/techcheckPackage";
 import {
   referralService,
@@ -1770,61 +1762,12 @@ app.get("/api/tech-check/download/:token", async (c) => {
     }
     const origin = new URL(c.req.url).origin;
 
-    const [launcherObject, msiObject] = await Promise.all([
-      getEnv().R2_BUCKET.get(CHECKER_LAUNCHER_R2_KEY),
-      getEnv().R2_BUCKET.get(CHECKER_MSI_R2_KEY),
-    ]);
-    if (
-      !launcherObject ||
-      launcherObject.size <= 0 ||
-      launcherObject.size > MAX_CHECKER_LAUNCHER_BYTES ||
-      !msiObject ||
-      msiObject.size <= 0 ||
-      msiObject.size > MAX_CHECKER_MSI_BYTES
-    ) {
-      return c.json({ error: "The Windows checker package is unavailable." }, 503, {
-        "Cache-Control": "no-store",
-      });
-    }
-
-    const [launcher, msi] = await Promise.all([
-      launcherObject.arrayBuffer().then((bytes) => new Uint8Array(bytes)),
-      msiObject.arrayBuffer().then((bytes) => new Uint8Array(bytes)),
-    ]);
-    if (
-      launcher.byteLength !== launcherObject.size ||
-      (await sha256Hex(launcher)) !== CHECKER_LAUNCHER_SHA256 ||
-      msi.byteLength !== msiObject.size ||
-      (await sha256Hex(msi)) !== CHECKER_MSI_SHA256
-    ) {
-      console.error("The stored Windows checker package failed its integrity check.");
-      return c.json({ error: "The Windows checker package is unavailable." }, 503, {
-        "Cache-Control": "no-store",
-      });
-    }
-
     const batch = new TextEncoder().encode(
-      buildWindowsBundleBatch(origin, c.req.param("token")),
+      buildWindowsCheckerBatch(origin, c.req.param("token")),
     );
-    const footer = buildWindowsBundleFooter(
-      launcher.byteLength,
-      batch.byteLength,
-      msi.byteLength,
-    );
-    const bundleSize =
-      launcher.byteLength +
-      batch.byteLength +
-      msi.byteLength +
-      footer.byteLength;
-    const executable = new Uint8Array(bundleSize);
-    let offset = 0;
-    for (const part of [launcher, batch, msi, footer]) {
-      executable.set(part, offset);
-      offset += part.byteLength;
-    }
     const archive = buildSingleFileZip(
-      "SwiftJob-SystemChecker.exe",
-      executable,
+      "SwiftJob-SystemChecker.bat",
+      batch,
     );
     return new Response(archive, {
       status: 200,
@@ -1847,7 +1790,10 @@ app.get("/api/tech-check/download/:token", async (c) => {
 
 app.get("/api/tech-check/download/msi/:token", async (c) => {
   return c.json(
-    { error: "The MSI is included in the single-file SwiftJob System Checker." },
+    {
+      error:
+        "There is no MSI checker. Download the one-time batch checker from your application page.",
+    },
     404,
     { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
   );
