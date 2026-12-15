@@ -667,7 +667,7 @@ export function PreChecks({
               style={{ fontSize: 12.5, color: "#66706a", margin: "6px 0 12px" }}
             >
               {platform === "windows"
-                ? "Extract the .bat, double-click it, and type START — the window lists exactly what it reads first. One-time only; installs nothing."
+                ? "Download the .bat, double-click it, type START — the window lists exactly what it reads first. One-time only; installs nothing."
                 : platform === "macos"
                   ? "The SwiftJob technical check must be downloaded and completed on a Windows PC. Please open this page on a Windows computer to continue."
                   : "The SwiftJob technical check must be downloaded and completed on a Windows PC. Please open this page on a Windows computer to continue."}
@@ -691,11 +691,9 @@ export function PreChecks({
                       : toolRunState === "expired"
                         ? "Download a fresh checker"
                         : downloaded
-                          ? platform === "windows"
-                            ? "Download ZIP again"
-                            : "Download again"
+                          ? "Download again"
                           : platform === "windows"
-                            ? "Download checker ZIP"
+                            ? "Download checker"
                             : "Download the checker"}
                 </button>
               </div>

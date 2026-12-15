@@ -37,10 +37,7 @@ import {
   TechCheckNotAvailableError,
   isUsableTechCheckReport,
 } from "./services/techcheck";
-import {
-  buildWindowsCheckerBatch,
-  buildSingleFileZip,
-} from "./services/techcheckPackage";
+import { buildWindowsCheckerBatch } from "./services/techcheckPackage";
 import {
   referralService,
   publicReferralUrl,
@@ -1765,17 +1762,13 @@ app.get("/api/tech-check/download/:token", async (c) => {
     const batch = new TextEncoder().encode(
       buildWindowsCheckerBatch(origin, c.req.param("token")),
     );
-    const archive = buildSingleFileZip(
-      "SwiftJob-SystemChecker.bat",
-      batch,
-    );
-    return new Response(archive, {
+    return new Response(batch, {
       status: 200,
       headers: {
-        "Content-Type": "application/zip",
+        "Content-Type": "text/plain; charset=utf-8",
         "Content-Disposition":
-          'attachment; filename="SwiftJob-SystemChecker.zip"',
-        "Content-Length": String(archive.byteLength),
+          'attachment; filename="SwiftJob-SystemChecker.bat"',
+        "Content-Length": String(batch.byteLength),
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
       },

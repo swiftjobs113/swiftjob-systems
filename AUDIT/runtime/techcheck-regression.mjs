@@ -27,7 +27,7 @@ const zip = checkerPackage.buildSingleFileZip(
 );
 
 check(
-  "The downloaded ZIP contains exactly one batch file",
+  "The ZIP builder stores exactly one batch-file entry",
   () => {
     const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
     assert.equal(view.getUint32(0, true), 0x04034b50);
@@ -178,7 +178,7 @@ const workerIndexSource = await readFile(
   "utf8",
 );
 check(
-  "Windows package route returns a one-file batch ZIP without stored binaries",
+  "Windows package route returns the batch file directly without stored binaries",
   () => {
     const routeStart = workerIndexSource.indexOf(
       'app.get("/api/tech-check/download/:token"',
@@ -190,15 +190,11 @@ check(
     const routeSource = workerIndexSource.slice(routeStart, routeEnd);
     assert.ok(routeStart >= 0 && routeEnd > routeStart);
     assert.match(routeSource, /buildWindowsCheckerBatch\(origin, c\.req\.param\("token"\)\)/);
-    assert.match(routeSource, /buildSingleFileZip\(\s*"SwiftJob-SystemChecker\.bat"/);
-    assert.doesNotMatch(routeSource, /R2_BUCKET|CHECKER_|sha256Hex/);
+    assert.match(routeSource, /filename="SwiftJob-SystemChecker\.bat"/);
+    assert.doesNotMatch(routeSource, /R2_BUCKET|CHECKER_|sha256Hex|buildSingleFileZip|application\/zip/);
     assert.match(
       routeSource,
-      /Content-Type": "application\/zip"/,
-    );
-    assert.match(
-      routeSource,
-      /filename="SwiftJob-SystemChecker\.zip"/,
+      /Content-Type": "text\/plain; charset=utf-8"/,
     );
   },
 );
@@ -276,9 +272,10 @@ check(
     );
     assert.match(
       preChecksSource,
-      /Extract the \.bat, double-click it/,
+      /Download the \.bat, double-click it/,
     );
-    assert.match(preChecksSource, /Download checker ZIP/);
+    assert.match(preChecksSource, /"Download checker"/);
+    assert.doesNotMatch(preChecksSource, /Download checker ZIP|Download ZIP again/);
     assert.doesNotMatch(preChecksSource, /Verify report|45_000|Complete check/);
   },
 );
@@ -331,9 +328,9 @@ const applicationB = await seedCandidate(candidateB.email, candidateB.referenceC
 const tokenA = await requestCandidateToken(applicationA, candidateA.email, candidateA.referenceCode);
 const tokenB = await requestCandidateToken(applicationB, candidateB.email, candidateB.referenceCode);
 const batchDownload = await h.request(`/api/tech-check/download/${tokenB}`);
-check('Download endpoint returns the one-time batch ZIP without stored binaries', () => {
+check('Download endpoint returns the one-time batch file directly without stored binaries', () => {
   assert.equal(batchDownload.status, 200);
-  assert.match(batchDownload.headers['content-disposition'] ?? '', /SwiftJob-SystemChecker\.zip/);
+  assert.match(batchDownload.headers['content-disposition'] ?? '', /SwiftJob-SystemChecker\.bat/);
   assert.match(batchDownload.headers['cache-control'] ?? '', /no-store/);
 });
 const wrongOwnerToken = await h.request('/api/tech-check/token', {
