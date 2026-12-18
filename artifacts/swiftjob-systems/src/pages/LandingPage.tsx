@@ -18,10 +18,6 @@ import {
 } from "lucide-react";
 import { PUBLIC_CONTACT_PHONE, PUBLIC_CONTACT_PHONE_HREF } from "@/lib/contact";
 import { fetchJobs } from "@/lib/jobsApi";
-import {
-  fetchPublicActivity,
-  type PublicActivityItem,
-} from "@/lib/campaignApi";
 import { ClientMarquee } from "@/components/site/ClientMarquee";
 import { PerchAdSlot } from "@/components/site/PerchAdSlot";
 // PerchAdSlot renders only on the production hostname, below the enquiry
@@ -149,26 +145,6 @@ const steps = [
   ],
 ];
 
-function formatRelativeTime(iso: string, lang: string): string {
-  const base = lang.split(/[-_]/)[0]?.toLowerCase() || "en";
-  const then = new Date(iso).getTime();
-  const diffSec = Math.max(0, Math.round((Date.now() - then) / 1000));
-  try {
-    const rtf = new Intl.RelativeTimeFormat(base, {
-      numeric: "auto",
-      style: "short",
-    });
-    if (diffSec < 60) return rtf.format(-diffSec, "second");
-    const diffMin = Math.round(diffSec / 60);
-    if (diffMin < 60) return rtf.format(-diffMin, "minute");
-    const diffHours = Math.round(diffMin / 60);
-    if (diffHours < 48) return rtf.format(-diffHours, "hour");
-    return rtf.format(-Math.round(diffHours / 24), "day");
-  } catch {
-    return new Date(iso).toLocaleDateString();
-  }
-}
-
 export function LandingPage() {
   const [, setLocation] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -196,7 +172,6 @@ export function LandingPage() {
     return () => window.clearTimeout(retry);
   }, []);
   const [candidateSignedIn, setCandidateSignedIn] = useState(false);
-  const [activityItems, setActivityItems] = useState<PublicActivityItem[]>([]);
   useEffect(() => {
     const syncSession = () => {
       try {
@@ -213,15 +188,6 @@ export function LandingPage() {
     return () => {
       window.removeEventListener("storage", syncSession);
       window.removeEventListener("candidate-session-change", syncSession);
-    };
-  }, []);
-  useEffect(() => {
-    let cancelled = false;
-    fetchPublicActivity().then((items) => {
-      if (!cancelled) setActivityItems(items);
-    });
-    return () => {
-      cancelled = true;
     };
   }, []);
 
@@ -691,42 +657,6 @@ export function LandingPage() {
             ))}
           </div>
         </section>
-
-        {activityItems.length > 0 && (
-          <section
-            className="landing-v2-activity"
-            aria-labelledby="recent-activity-heading"
-          >
-            <div className="landing-v2-section-heading">
-              <div>
-                <span className="landing-v2-eyebrow">
-                  <i /> Live activity
-                </span>
-                <h2 id="recent-activity-heading">
-                  Latest applications received
-                </h2>
-              </div>
-              <p>
-                Real applications landing at SwiftJob — role and country
-                only, never personal details.
-              </p>
-            </div>
-            <ul className="activity-feed">
-              {activityItems.map((item, i) => (
-                <li key={`${item.position}-${item.appliedAt}-${i}`}>
-                  <span className="activity-feed-dot" aria-hidden="true" />
-                  <span>
-                    Applied for <strong>{item.position}</strong>
-                    {item.country ? ` · ${item.country}` : ""}
-                  </span>
-                  <span className="activity-feed-time">
-                    {formatRelativeTime(item.appliedAt, lang)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
 
         <section className="landing-v2-portal" id="how-applying-works">
           <div className="landing-v2-section-heading">
